@@ -725,7 +725,7 @@ test('the summary counts entries by kind, availability and what is added and on'
   await library.add('night-lights');
   assert.deepEqual(library.summary(), {
     entries: 3,
-    kinds: { dataset: 0, tiles: 2, pack: 1 },
+    kinds: { dataset: 0, tiles: 2, provider: 0, pack: 1 },
     themes: ['cameras', 'imagery'],
     // The pack is available because the fixture source says so.
     available: 2,

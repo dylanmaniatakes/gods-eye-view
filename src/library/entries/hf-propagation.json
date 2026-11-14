@@ -1,0 +1,26 @@
+{
+  "id": "hf-propagation",
+  "kind": "provider",
+  "family": "environment",
+  "title": "HF propagation",
+  "provider": "WSPR Live",
+  "description": "Observed HF radio paths by band from WSPR Live's public database, through the app's existing HF provider.",
+  "icon": "🌊",
+  "maintainer": "github:dylanmaniatakes",
+  "coverage": { "global": true },
+  "source": {
+    "format": "app-layer",
+    "url": "https://db1.wspr.live/"
+  },
+  "layer": { "id": "hf-propagation" },
+  "licence": {
+    "name": "Free, noncommercial use only",
+    "url": "https://wspr.live/"
+  },
+  "attribution": {
+    "text": "WSPR Live, sourced from WSPRnet",
+    "url": "https://wspr.live/"
+  },
+  "status": "community",
+  "reviewed": "2026-11-14"
+}

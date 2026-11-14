@@ -1,0 +1,26 @@
+{
+  "id": "vhf-propagation",
+  "kind": "provider",
+  "family": "environment",
+  "title": "VHF propagation (2 m)",
+  "provider": "PSK Reporter",
+  "description": "Observed 144–148 MHz reception reports from PSK Reporter's public MQTT feed, seeded by WSPR 2 m.",
+  "icon": "📡",
+  "maintainer": "github:dylanmaniatakes",
+  "coverage": { "global": true },
+  "source": {
+    "format": "app-layer",
+    "url": "https://www.mqtt.pskreporter.info/"
+  },
+  "layer": { "id": "vhf-propagation" },
+  "licence": {
+    "name": "Public amateur-radio reports; see PSK Reporter",
+    "url": "https://pskreporter.info/"
+  },
+  "attribution": {
+    "text": "PSK Reporter public MQTT",
+    "url": "https://pskreporter.info/"
+  },
+  "status": "community",
+  "reviewed": "2026-11-14"
+}

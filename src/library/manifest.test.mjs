@@ -115,10 +115,18 @@ test('a pack names its host switch and is always operator opt-in', () => {
   assert.equal(validateLibraryManifest(pack).ok, false);
 });
 
-test('provider entries are refused with a clear reason until the kind ships', () => {
+test('provider entries name a supported core layer', () => {
+  const provider = dataset({
+    kind: 'provider',
+    title: 'Example provider',
+    source: { format: 'app-layer', url: 'https://provider.example.org/' },
+    layer: { id: 'starship-live' },
+  });
+  assert.equal(validateLibraryManifest(provider).ok, true);
+  provider.layer.id = 'not-a-layer';
   assert.ok(
-    validateLibraryManifest(dataset({ kind: 'provider' })).errors.includes(
-      'provider entries are not supported by this build yet',
+    validateLibraryManifest(provider).errors.includes(
+      `layer.id must be one of starship-live, chester-county-ems, penndot-traffic-cams, hf-propagation, vhf-propagation`,
     ),
   );
 });

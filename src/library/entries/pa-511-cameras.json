@@ -1,0 +1,27 @@
+{
+  "id": "pa-511-cameras",
+  "kind": "provider",
+  "family": "cameras",
+  "title": "Pennsylvania 511 cameras",
+  "provider": "PennDOT / 511PA",
+  "description": "PennDOT and 511PA traffic cameras from the public viewer, including stills and bounded video playback through the app's existing provider.",
+  "icon": "🎥",
+  "maintainer": "github:dylanmaniatakes",
+  "coverage": { "countries": ["US"], "bbox": [-80.52, 39.72, -74.69, 42.51] },
+  "source": {
+    "format": "app-layer",
+    "url": "https://511pa.com/cctv"
+  },
+  "layer": { "id": "penndot-traffic-cams" },
+  "licence": {
+    "name": "PennDOT data-feed request required; public-player integration",
+    "url": "https://www.pa.gov/services/penndot/request-access-to-transportation-related-data-feeds",
+    "operatorOptIn": true
+  },
+  "attribution": {
+    "text": "Images © PennDOT / 511PA",
+    "url": "https://511pa.com/cctv"
+  },
+  "status": "community",
+  "reviewed": "2026-11-14"
+}

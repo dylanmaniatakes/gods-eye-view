@@ -484,8 +484,10 @@ stack switches; with no host it shows the existing "choose a globe map"
 guidance, and its row reads DRAPED rather than a count. A `pack` describes an
 existing host-layer source pack (today the opt-in CCTV packs): it is
 informational in Browse, names the host's own switch (`CCTV_NYC_ENABLED=1` and
-so on) and offers no Add. The `provider` kind from the RFC is refused by the
-validator until it ships.
+so on) and offers no Add. A `provider` names an app core provider layer through
+`layer.id`; adding it switches that existing sealed layer on and removing it
+turns it off, without re-registering a duplicate. The build supports the
+Starship, County EMS, PennDOT/511PA, HF and VHF providers.
 
 Entries register their layer only when a viewer adds them, after the core
 catalog is sealed: `LayerLifecycle.registerLibraryLayer` accepts only ids in

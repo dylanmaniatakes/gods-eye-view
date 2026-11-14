@@ -36,6 +36,7 @@ const FAMILY_LABELS = Object.freeze({
 const KIND_LABELS = Object.freeze({
   dataset: msg('DATASET'),
   tiles: msg('TILES'),
+  provider: msg('PROVIDERS'),
   pack: msg('PACK'),
 });
 
