@@ -181,7 +181,7 @@ export function createChesterCountyEmsLayer({
     if (feeds) {
       const relevant = row
         ? feeds.filter((feed) => feed.id === countyFor(row).id)
-        : feeds;
+        : feeds.filter((feed) => counties.includes(feed.id));
       return Boolean(
         error || relevant.some((feed) => feed.stale || feed.unavailable),
       );
