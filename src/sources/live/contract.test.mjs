@@ -4,6 +4,7 @@ import {
   createFlightSource,
   createMilitarySource,
   createVesselSource,
+  normalizeOpenSkyAircraft,
   normalizeReadsbAircraft,
   normalizeVesselObservation,
   openSkySnapshot,
@@ -11,6 +12,7 @@ import {
   readSnapshotTimeline,
   vesselSnapshot,
 } from './index.js';
+import { KNOT_MPS } from '../../data/units.js';
 
 const now = 1800000000000;
 const aircraft = [
@@ -75,6 +77,8 @@ test('position-less OpenSky rows are seen, not missing; malformed rows stay inco
   const unpositioned = ['DEF456', ...aircraft.slice(1)];
   unpositioned[5] = null;
   unpositioned[6] = null;
+  assert.equal(normalizeOpenSkyAircraft(aircraft)?.id, 'abc123');
+  assert.equal(normalizeOpenSkyAircraft(unpositioned), null);
   const snapshot = openSkySnapshot({ states: [aircraft, unpositioned] });
   assert.equal(snapshot.records.length, 1);
   assert.equal(snapshot.complete, true);
@@ -168,6 +172,22 @@ test('readsb units and position/contact ages are normalized once against the sou
   );
 });
 
+test('a readsb aircraft with no track takes its true heading, never its magnetic one', () => {
+  const course = (extra) =>
+    normalizeReadsbAircraft(
+      { hex: 'a4418c', lat: 37.6, lon: -122.38, alt_baro: 'ground', ...extra },
+      now,
+    ).courseDeg;
+  assert.equal(
+    course({ track: 56.25, true_heading: 40 }),
+    56.25,
+    'track first',
+  );
+  assert.equal(course({ true_heading: 185.62 }), 185.62, 'true heading');
+  assert.equal(course({ mag_heading: 278.44 }), null, 'not magnetic');
+  assert.equal(course({}), null, 'none');
+});
+
 test('readsb vertical rate falls back to the GNSS rate when no baro rate is sent', () => {
   // readsb reports the rate under geom_rate when the aircraft's source is
   // GNSS; 26 of 157 positioned rows in a live /v2/mil fetch had only that.
@@ -201,10 +221,22 @@ test('vessel identity, opaque reference and heading/course remain distinct, unkn
   assert.equal(row.reference, 'opaque-reference');
   assert.equal(row.headingDeg, 45);
   assert.equal(row.courseDeg, 60);
-  assert.equal(row.speedMps, 10 * 0.514444);
+  assert.equal(row.speedMps, 10 * KNOT_MPS);
   assert.equal(row.altitudeDatum, 'sea-surface');
   assert.equal(row.observedAtMs, now);
   assert.equal('extra' in row, false);
+  // Only a source's own true marks a virtual aid to navigation.
+  assert.equal(row.virtual, false);
+  const base = { mmsi: '993672001', lat: 30, lon: -97 };
+  assert.equal(
+    normalizeVesselObservation({ ...base, virtual: true }).virtual,
+    true,
+  );
+  for (const virtual of ['true', 1, false, null])
+    assert.equal(
+      normalizeVesselObservation({ ...base, virtual }).virtual,
+      false,
+    );
   assert.equal(
     normalizeVesselObservation({ mmsi: 'x', lat: null, lon: null }),
     null,
@@ -328,6 +360,129 @@ test('AIS reports limited received coverage and keeps connection state separate 
     now,
   );
 });
+
+test('vessel count coverage respects the returned subscription over the requested area', async () => {
+  const area = { lat: 30, lon: -97, radiusKm: 30 };
+  let countScope;
+  const source = createVesselSource({
+    fetchImpl: async () => response({ countScope, status: 'live', rows: [] }),
+  });
+  for (const unknown of [
+    undefined,
+    'configured-region',
+    'truncated',
+    'requested-area',
+    'unexpected',
+  ]) {
+    countScope = unknown;
+    assert.equal(
+      (await source.getSnapshot({ area })).loadedCountArea,
+      undefined,
+    );
+  }
+  countScope = 'worldwide';
+  assert.equal((await source.getSnapshot({ area })).loadedCountArea, null);
+});
+
+test('a truncated vessel response is a capped snapshot, with its total when given', async () => {
+  let body;
+  const source = createVesselSource({
+    fetchImpl: async () => response(body),
+  });
+  body = {
+    countScope: 'truncated',
+    totalCount: 215047,
+    status: 'live',
+    rows: [],
+  };
+  let snapshot = await source.getSnapshot();
+  assert.equal(snapshot.capped, true);
+  assert.equal(snapshot.totalCount, 215047);
+  assert.equal(snapshot.totalCountWorldwide, true);
+  body = { countScope: 'truncated', status: 'live', rows: [] };
+  snapshot = await source.getSnapshot();
+  assert.equal(snapshot.capped, true);
+  assert.equal(snapshot.totalCount, null);
+  for (const countScope of ['worldwide', 'warming-up', undefined]) {
+    body = { countScope, totalCount: 215047, status: 'live', rows: [] };
+    snapshot = await source.getSnapshot();
+    assert.equal(snapshot.capped, false, String(countScope));
+    assert.equal(snapshot.totalCount, null, String(countScope));
+  }
+});
+
+test('an invalid optional vessel total leaves valid rows intact', async () => {
+  const rows = [{ mmsi: '123456789', lat: 30, lon: -97 }];
+  for (const totalCount of [{ toString: 1 }, [5], 1.5, 2 ** 53, 0, -1, '5']) {
+    const source = createVesselSource({
+      fetchImpl: async () => response({ rows, truncated: true, totalCount }),
+    });
+    const snapshot = await source.getSnapshot();
+    assert.equal(snapshot.records.length, 1);
+    assert.equal(snapshot.totalCount, null);
+  }
+});
+
+test('vessel truncation is independent of coverage during warm-up', async () => {
+  const body = { truncated: true, totalCount: 80000, status: 'live', rows: [] };
+  const source = createVesselSource({ fetchImpl: async () => response(body) });
+  for (const countScope of [
+    'warming-up',
+    'configured-region',
+    'worldwide',
+    undefined,
+  ]) {
+    body.countScope = countScope;
+    const snapshot = await source.getSnapshot();
+    assert.equal(snapshot.capped, true);
+    assert.equal(snapshot.totalCount, 80000);
+    assert.equal(snapshot.totalCountWorldwide, countScope === 'worldwide');
+    assert.equal(snapshot.loadedCountArea, undefined);
+  }
+  body.countScope = 'truncated';
+  body.truncated = false;
+  assert.equal((await source.getSnapshot()).capped, false);
+});
+
+test('createVesselSource translates totalCountAt onto the browser clock when payload.now is present', async () => {
+  const serverNow = Date.parse('2026-12-22T12:00:00Z');
+  const browserNow = serverNow + 90 * 60_000;
+  const totalCountAtMs = serverNow - 45_000;
+  const totalCountAt = new Date(totalCountAtMs).toISOString();
+  const baseBody = {
+    rows: [],
+    truncated: true,
+    totalCount: 15_000,
+    totalCountAt,
+    countScope: 'truncated',
+    status: 'live',
+  };
+  const skewed = createVesselSource({
+    now: () => browserNow,
+    fetchImpl: async () => response({ ...baseBody, now: serverNow }),
+  });
+  assert.equal(
+    (await skewed.getSnapshot()).totalCountAt,
+    totalCountAtMs + (browserNow - serverNow),
+  );
+  const uncalibrated = createVesselSource({
+    now: () => browserNow,
+    fetchImpl: async () => response(baseBody),
+  });
+  assert.equal((await uncalibrated.getSnapshot()).totalCountAt, totalCountAtMs);
+});
+
+for (const body of ['null', '<html></html>']) {
+  test(`a successful ${body} vessel response is malformed`, async () => {
+    const source = createVesselSource({
+      fetchImpl: async () => new Response(body),
+    });
+    await assert.rejects(source.getSnapshot(), {
+      name: 'LiveSourceError',
+      code: 'malformed',
+    });
+  });
+}
 
 test('a malformed vessel row cannot prevent admission of valid positions', async () => {
   const source = createVesselSource({
@@ -585,4 +740,86 @@ test('a vessel with no name is not named by its id; a ten-digit MMSI is an MMSI'
     ['1234567890', '1234567890'],
   );
   assert.equal(named.name, 'EVER GIVEN');
+});
+
+test('aircraft a feed names as estimated are marked estimated, and only those', () => {
+  const row = (id) => [id, 'TEST1', 'US', 1, 1, -77, 39, 1000, false, 100, 90];
+  const vectors = openSkySnapshot({
+    time: 1,
+    states: [row('abc123'), row('def456')],
+    estimatedByIcao: ['ABC123', 'zzz999'],
+  }).records;
+  assert.equal(vectors[0].estimated, true);
+  assert.equal('estimated' in vectors[1], false);
+  assert.equal(
+    'estimated' in openSkySnapshot({ states: [row('abc123')] }).records[0],
+    false,
+  );
+  const rows = readsbSnapshot(
+    {
+      ac: [
+        { hex: 'abc123', lat: 39, lon: -77, estimated: true },
+        { hex: 'def456', lat: 39, lon: -77 },
+      ],
+    },
+    { observedAtMs: null },
+  ).records;
+  assert.equal(rows[0].estimated, true);
+  assert.equal('estimated' in rows[1], false);
+});
+
+test('a type sent alongside the state vectors becomes the record type code', () => {
+  const row = (id) => [id, 'TEST1', 'US', 1, 1, -77, 39, 1000, false, 100, 90];
+  const snapshot = openSkySnapshot({
+    time: 1,
+    states: [row('abc123'), row('def456')],
+    typeByIcao: { abc123: ' ec45 ', zzz999: 'B738' },
+  });
+  assert.equal(snapshot.records[0].typeCode, 'EC45');
+  assert.equal(snapshot.records[1].typeCode, null);
+  assert.equal(
+    openSkySnapshot({ states: [row('abc123')] }).records[0].typeCode,
+    null,
+  );
+});
+
+test('a feed ground transmitter reaches the observation in both shapes', () => {
+  const vector = (id) => [
+    id,
+    'TXLU03',
+    null,
+    now / 1000,
+    now / 1000,
+    11.78,
+    48.35,
+    null,
+    true,
+  ];
+  const snapshot = openSkySnapshot(
+    {
+      time: now / 1000,
+      states: [vector('342351'), vector('3c41c2')],
+      transmitterByIcao: ['342351'],
+    },
+    { now },
+  );
+  const byId = new Map(snapshot.records.map((row) => [row.id, row]));
+  assert.equal(byId.get('342351').transmitter, true);
+  assert.equal(Object.hasOwn(byId.get('3c41c2'), 'transmitter'), false);
+  const row = {
+    hex: '342351',
+    lat: 48.35,
+    lon: 11.78,
+    alt_baro: 'ground',
+    category: 'C0',
+    type: 'adsb_icao_nt',
+  };
+  assert.equal(normalizeReadsbAircraft(row, now).transmitter, true);
+  assert.equal(
+    Object.hasOwn(
+      normalizeReadsbAircraft({ ...row, type: 'adsb_icao' }, now),
+      'transmitter',
+    ),
+    false,
+  );
 });

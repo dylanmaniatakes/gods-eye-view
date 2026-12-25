@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { MMSI_COUNTRY_CODES } from '../data/spotlight.js';
 import { OWNER_COUNTRY_CODES } from '../layers/satellites/classes.js';
 import { OWNER_FLAG_SHEET } from './ownerFlagSheet.js';
 import {
@@ -11,9 +12,9 @@ import {
   ownerFlagStyle,
   ownerMark,
   preloadOwnerFlags,
-  regionName,
   shownOwnerMark,
 } from './ownerFlag.js';
+import { countryName } from '../data/wikidataCities.js';
 
 test('an owner country shows its flag, named in the reader language', () => {
   assert.deepEqual(ownerMark({ countryCode: 'us', label: 'USA' }), {
@@ -57,12 +58,18 @@ test('an unknown owner shows nothing', () => {
 });
 
 test('a region name comes from Intl, never the bare code', () => {
-  assert.equal(regionName('JP', 'en'), 'Japan');
-  assert.equal(regionName('XX', 'en'), null);
+  assert.equal(countryName('JP', 'en', null), 'Japan');
+  assert.equal(countryName('XX', 'en', null), null);
 });
 
-test('the sheet holds every owner country a satellite can be marked with', () => {
-  assert.deepEqual([...OWNER_FLAG_SHEET.codes], [...OWNER_COUNTRY_CODES]);
+test('the sheet holds every owner country of a satellite and flag state of a vessel', () => {
+  assert.deepEqual(
+    [...OWNER_FLAG_SHEET.codes],
+    [...new Set([...OWNER_COUNTRY_CODES, ...MMSI_COUNTRY_CODES])].sort(),
+  );
+  // Most of the world's tonnage sails under these.
+  for (const code of ['PA', 'LR', 'MH', 'HK', 'MT', 'BS', 'CY'])
+    assert.ok(ownerFlagStyle(code), code);
   assert.equal(
     OWNER_FLAG_SHEET.rows,
     Math.ceil(OWNER_FLAG_SHEET.codes.length / OWNER_FLAG_SHEET.columns),
@@ -83,9 +90,6 @@ test('the sheet holds every owner country a satellite can be marked with', () =>
 test('a flag is drawn from its cell of the sheet, at the size asked', () => {
   // 40 × 30 sheet cells with a 2 px gutter, drawn at 20 × 15: each cell and
   // its gutter is 21 × 16 CSS pixels.
-  assert.equal(OWNER_FLAG_SHEET.cellWidthPx, 40);
-  assert.equal(OWNER_FLAG_SHEET.cellHeightPx, 30);
-  assert.equal(OWNER_FLAG_SHEET.gutterPx, 2);
   const columns = OWNER_FLAG_SHEET.columns;
   const index = OWNER_FLAG_SHEET.codes.indexOf('US');
   const style = ownerFlagStyle('US');

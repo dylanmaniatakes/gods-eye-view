@@ -16,6 +16,9 @@ export const HLS_LIMITS = Object.freeze({
   readyMs: 12000,
 });
 
+/** Every lease or session slot is taken, or the viewer's lease ended mid-request: the source itself has not failed. */
+export class HlsCapacityError extends Error {}
+
 /** Refuse redirects; count actual streamed bytes, including chunked responses. */
 export async function fetchHlsBytes(
   url,
@@ -173,7 +176,7 @@ export function createHlsPuller({
     let lease = entry.leases.get(leaseId);
     if (!lease) {
       if (!create || entry.leases.size >= limits.leasesPerSession)
-        throw new Error('HLS lease capacity reached');
+        throw new HlsCapacityError('HLS lease capacity reached');
       lease = {};
       entry.leases.set(leaseId, lease);
     }
@@ -336,7 +339,7 @@ export function createHlsPuller({
       }
     }
   };
-  const ensure = async (cameraId, url, leaseId = 'legacy') => {
+  const ensure = async (cameraId, url, leaseId) => {
     if (closed) throw new Error('HLS service closed');
     sameOriginHlsUrl(url, url);
     let entry = active.get(cameraId);
@@ -350,7 +353,7 @@ export function createHlsPuller({
     }
     // Reserve synchronously, before any await: concurrent creation is singleflight.
     if (active.size >= limits.sessions)
-      throw new Error('HLS session capacity reached');
+      throw new HlsCapacityError('HLS session capacity reached');
     entry = {
       cameraId,
       url,
@@ -382,7 +385,7 @@ export function createHlsPuller({
     }
     return false;
   };
-  const buildPlaylist = async (entry, cameraId, leaseId = 'legacy') => {
+  const buildPlaylist = async (entry, cameraId, leaseId) => {
     if (entry.stopping || entry.segments.size < 2) return null;
     touch(entry, leaseId);
     const segments = [...entry.segments.values()].sort((a, b) => a.seq - b.seq);
@@ -416,13 +419,7 @@ export function createHlsPuller({
     }
     return lines.join('\n') + '\n';
   };
-  const getSegment = (
-    cameraId,
-    token,
-    seq,
-    leaseId = 'legacy',
-    extension = 'ts',
-  ) => {
+  const getSegment = (cameraId, token, seq, leaseId, extension = 'ts') => {
     const entry = active.get(cameraId);
     if (!entry || entry.token !== token || !entry.leases.has(leaseId))
       return null;
@@ -431,7 +428,7 @@ export function createHlsPuller({
     if (body) touch(entry, leaseId);
     return body || null;
   };
-  const getInitSegment = (cameraId, token, initId, leaseId = 'legacy') => {
+  const getInitSegment = (cameraId, token, initId, leaseId) => {
     const entry = active.get(cameraId);
     if (!entry || entry.token !== token || !entry.leases.has(leaseId))
       return null;

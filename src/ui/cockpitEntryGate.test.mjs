@@ -8,15 +8,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPinia } from 'pinia';
 import { createApp, defineComponent, h, nextTick } from 'vue';
-import { DataLayerManager } from '../data/manager.js';
+import { DataLayerManager } from '../testSupport/dataLayerManager.mjs';
+import { withEntityRecord } from '../data/entityRecords.js';
+import {
+  bindFakeCesiumCamera,
+  followEntity,
+} from '../testSupport/fakeCameraPort.mjs';
+import {
+  getContextStore,
+  getSelectedEntityContext,
+  registerEntityContext,
+  selectEntityContext,
+  selectTrackedSubjectContext,
+} from '../data/contextStore.js';
+import { followedOf } from '../data/followed.js';
+import { fakeScenePorts } from '../testSupport/fakeCesiumScene.mjs';
+import { createApplicationAwareness } from '../app/layers/militaryAwareness.js';
 import { createDependencies } from '../layers/awareness/dependencies.js';
 import { CockpitCoordinator } from './cockpitCoordinator.js';
 import { ContextControls } from './contextControls.js';
 import { _handleContextLayerChange } from './contextLayerChanges.js';
 import { useCockpitStore } from './stores/cockpit.js';
-import { useHudStore } from './stores/hud.js';
-import ContextView from './views/ContextView.vue';
+import { createGevActionRunner } from '../voice/gevActions.js';
 import IntelHudView from './views/IntelHudView.vue';
+import CockpitContext from './views/panels/CockpitContext.vue';
 
 const CIVIL = Object.freeze({
   icao24: 'abc123',
@@ -57,6 +72,7 @@ function fixture(
     readContext = null,
     subjects = [],
     vessel = null,
+    contactCard = false,
   } = {},
 ) {
   let selectedVessel = vessel;
@@ -64,7 +80,10 @@ function fixture(
   const host = document.body.appendChild(document.createElement('div'));
   const pinia = createPinia();
   const app = createApp(
-    defineComponent(() => () => [h(ContextView), h(IntelHudView)]),
+    defineComponent(() => () => [
+      h(IntelHudView),
+      contactCard && h(CockpitContext),
+    ]),
   ).use(pinia);
   app.mount(host);
   const store = useCockpitStore(pinia);
@@ -78,17 +97,18 @@ function fixture(
     tracked?.layerId === layerId && dataManager.isEnabled(layerId)
       ? tracked.info
       : null;
-  const entityFor = (subject) => ({
-    position: { getValue: () => null },
-    show: true,
-    gevTrackedId: subject ? `${subject.layerId}:${subject.info.icao24}` : '',
-  });
+  const entityFor = (subject) =>
+    withEntityRecord(
+      { position: { getValue: () => null }, show: true },
+      {
+        trackedId: subject ? `${subject.layerId}:${subject.info.icao24}` : '',
+      },
+    );
   const entities = new Set();
   const entity = entityFor(tracked);
   entities.add(entity);
   const listeners = () => ({ addEventListener: () => () => {} });
   const viewer = {
-    trackedEntity: tracked ? entity : undefined,
     clock: { currentTime: null },
     camera: { cancelFlight() {}, frustum: { fov: 1, aspectRatio: 1 } },
     entities: { contains: (candidate) => entities.has(candidate) },
@@ -98,9 +118,13 @@ function fixture(
     },
     trackedEntityChanged: listeners(),
   };
+  // The Cockpit reads frames, the camera and what it follows through ports.
+  bindFakeCesiumCamera(viewer, fakeScenePorts(viewer));
+  if (tracked) followEntity(viewer, entity);
   const context = { mode: contextMode, changing };
   const coordinator = new CockpitCoordinator({
     viewer,
+    cockpitStore: store,
     services: {
       flightsLayer: { getTrackedInfo: trackedFrom('flights') },
       militaryFlightsLayer: { getTrackedInfo: trackedFrom('military') },
@@ -126,7 +150,10 @@ function fixture(
     },
     elements: {},
     operations: {
-      publishCockpit: { presence: (view) => store.publishPresence(view) },
+      publishCockpit: {
+        presence: (view) => store.publishPresence(view),
+        context: (view) => store.publishContext(view),
+      },
       _stampNavigation() {},
       getAircraftTrackingTarget: () =>
         tracked ? { layerId: tracked.layerId, id: tracked.info.icao24 } : null,
@@ -139,11 +166,12 @@ function fixture(
     exitPanels() {},
   });
   const cockpit = coordinator.cockpitView;
-  // The HUD, briefing and signals have their own tests.
+  // Only the Contact card test needs the HUD's first update.
+  if (!contactCard) cockpit.updateHud = () => {};
   Object.assign(cockpit, {
-    updateHud() {},
     setVisionMode() {},
     showBriefPage() {},
+    maybeRefreshRegionalBrief() {},
     startBriefRotation() {},
     stopBriefRotation() {},
     pushCockpitSignal() {},
@@ -179,8 +207,9 @@ function fixture(
   /** Track another aircraft, as Contacts navigation does mid-session. */
   const retrack = (subject) => {
     tracked = subject;
-    viewer.trackedEntity = entityFor(subject);
-    entities.add(viewer.trackedEntity);
+    const next = entityFor(subject);
+    entities.add(next);
+    followEntity(viewer, next);
   };
   /** Select a vessel on the map, or none. */
   const selectVessel = (info) => {
@@ -199,6 +228,25 @@ function fixture(
     pinia,
   };
 }
+
+test('direct coordinator destruction revokes card actions before controller disposal', (t) => {
+  const { coordinator, cockpit, store } = fixture(t);
+  const enter = t.mock.method(cockpit, 'enter', () => true);
+  const toggle = t.mock.method(cockpit, 'toggleTrackedTr3b', () => true);
+  const identity = { layerId: 'flights', id: CIVIL.icao24 };
+  assert.equal(store.act('enter', identity), true);
+  assert.equal(store.act('toggleTr3b'), true);
+  const dispose = cockpit.dispose.bind(cockpit);
+  t.mock.method(cockpit, 'dispose', () => {
+    assert.equal(store.act('enter', identity), undefined);
+    assert.equal(store.act('toggleTr3b'), undefined);
+    dispose();
+  });
+
+  coordinator.destroy();
+  assert.equal(enter.mock.callCount(), 1);
+  assert.equal(toggle.mock.callCount(), 1);
+});
 
 /** A selected vessel as the AIS layer gives it to the bridge view. */
 const VESSEL = Object.freeze({
@@ -310,6 +358,233 @@ test('with an aircraft layer on but nothing tracked, the reason is the missing a
   );
 });
 
+function resetContextStore(t) {
+  const clear = () => {
+    const store = getContextStore();
+    store.entities.clear();
+    store.selectedEntityId = null;
+    store.selectedAt = null;
+  };
+  clear();
+  t.after(clear);
+}
+
+function publishSubjectStub(subject, origin) {
+  window.dispatchEvent(
+    new CustomEvent('gev:awareness-subject-selected', {
+      detail: { ...subject, origin },
+    }),
+  );
+  selectTrackedSubjectContext({
+    id: subject.id,
+    layerId: subject.layerId,
+    label: subject.label,
+  });
+  return true;
+}
+
+function trackedMilitaryFlight(
+  t,
+  enabled = ['military', 'military-awareness'],
+) {
+  resetContextStore(t);
+  const info = { ...MILITARY, callsign: 'SNTRY25' };
+  const { coordinator } = fixture(t, {
+    enabled,
+    tracked: { layerId: 'military', info },
+  });
+  const subject = {
+    layerId: 'military',
+    id: info.icao24,
+    label: info.callsign,
+    position: { x: 100, y: 200, z: 300 },
+  };
+  coordinator.services.militaryFlightsLayer.getTrackedSubject = () => subject;
+  coordinator.services.militaryFlightsLayer.getTrackedDrawnPosition = () =>
+    subject.position;
+  coordinator.services.militaryFlightsLayer.publishTrackedSelection = (
+    origin = 'programmatic',
+  ) => publishSubjectStub(subject, origin);
+  const selections = [];
+  const select = ({ detail }) => selections.push(detail);
+  window.addEventListener('gev:awareness-subject-selected', select);
+  t.after(() =>
+    window.removeEventListener('gev:awareness-subject-selected', select),
+  );
+  return { coordinator, subject, selections };
+}
+
+async function civilRideWithMilitaryNext(t) {
+  resetContextStore(t);
+  const { coordinator, cockpit, retrack, $ } = fixture(t, {
+    enabled: ['flights', 'military', 'military-awareness'],
+    tracked: { layerId: 'flights', info: CIVIL },
+    contactCard: true,
+  });
+  const position = { x: 100, y: 200, z: 300 };
+  const subject = {
+    layerId: 'flights',
+    id: CIVIL.icao24,
+    label: CIVIL.callsign,
+    position,
+  };
+  Object.assign(coordinator.services.flightsLayer, {
+    getTrackedSubject: () => subject,
+    getTrackedDrawnPosition: () => position,
+    getNearby: () => [],
+    publishTrackedSelection: (origin = 'programmatic') =>
+      publishSubjectStub(subject, origin),
+  });
+  Object.assign(coordinator.services.militaryFlightsLayer, {
+    getNearby: () => [{ ...MILITARY, distance: 1000 }],
+    refocusTrackedById: () => false,
+    trackById(id) {
+      if (id !== MILITARY.icao24) return false;
+      retrack({ layerId: 'military', info: MILITARY });
+      return true;
+    },
+  });
+  const contacts = await enableContacts(t, coordinator);
+  return { coordinator, cockpit, contacts, subject, $ };
+}
+
+async function enableContacts(t, coordinator) {
+  const getNearby = () => [];
+  const { flightsLayer, militaryFlightsLayer } = coordinator.services;
+  const contacts = createApplicationAwareness({
+    flights: { getNearby, ...flightsLayer },
+    military: { getNearby, ...militaryFlightsLayer },
+    vessels: { getNearby },
+    installations: { getNearby, setContextAnchor() {} },
+  });
+  coordinator.services.militaryAwarenessLayer = contacts;
+  coordinator.cockpitView.services.militaryAwarenessLayer = contacts;
+  contacts.attachDataManager(coordinator.readDataManager());
+  contacts.init(coordinator.viewer);
+  t.after(() => contacts.destroy());
+  await contacts.enable();
+  return contacts;
+}
+
+test('voice Cockpit entry selects the followed flight when Contacts has no subject or another one', async (t) => {
+  for (const kind of ['none', 'other']) {
+    await t.test(kind, async (t) => {
+      const { coordinator, subject, selections } = trackedMilitaryFlight(t);
+      // Leave another entity in the shared slot before Contacts starts so
+      // entry must move both Contacts and the shared selection slot.
+      const base = {};
+      registerEntityContext(base, {
+        id: 'base-1',
+        layerId: 'military-installations',
+        label: 'Base 1',
+      });
+      selectEntityContext(base);
+      assert.equal(getSelectedEntityContext()?.id, 'base-1');
+      const contacts = await enableContacts(t, coordinator);
+      assert.equal(
+        followedOf(coordinator.viewer)?.key,
+        `military:${subject.id}`,
+      );
+      assert.equal(contacts.getParams().passive, true);
+      if (kind === 'none') {
+        assert.equal(contacts.getContextSnapshot(), null);
+      } else {
+        const other = { ...subject, id: 'ae0002', label: 'RCH2' };
+        window.dispatchEvent(
+          new CustomEvent('gev:awareness-subject-selected', { detail: other }),
+        );
+        assert.equal(contacts.getContextSnapshot().subject.id, other.id);
+        selections.length = 0;
+      }
+
+      const result = coordinator.controlCockpit('enter');
+      assert.equal(result.ok, true, result.error);
+      assert.deepEqual(result.state.awareness?.subject, {
+        layerId: 'military',
+        id: subject.id,
+      });
+      assert.equal(getSelectedEntityContext()?.id, subject.id);
+      assert.deepEqual(selections, [{ ...subject, origin: 'voice' }]);
+    });
+  }
+});
+
+test('control_cockpit action syncs Contacts subject and enables immediate Next', async (t) => {
+  const { coordinator, contacts, $ } = await civilRideWithMilitaryNext(t);
+  assert.equal(contacts.getContextSnapshot(), null);
+  const eventSource = { addEventListener() {}, removeEventListener() {} };
+  const runner = createGevActionRunner({
+    viewer: {
+      camera: { moveEnd: { addEventListener() {} } },
+      clock: { onTick: { addEventListener: () => () => {} } },
+      canvas: eventSource,
+      scene: { canvas: eventSource },
+    },
+    styleManager: {
+      getCockpitState: () => coordinator.getCockpitState(),
+      controlCockpit: (action, opts) =>
+        coordinator.controlCockpit(action, opts),
+    },
+    dataManager: coordinator.readDataManager(),
+  });
+  t.after(() => runner.dispose());
+  const entry = await runner('control_cockpit', { action: 'enter' });
+  assert.equal(entry.ok, true, entry.error);
+  assert.deepEqual(entry.state.awareness?.subject, {
+    layerId: 'flights',
+    id: CIVIL.icao24,
+  });
+  assert.equal(getSelectedEntityContext()?.id, CIVIL.icao24);
+  assert.equal(entry.state.navigation.canNext, true);
+  await nextTick();
+  assert.equal($('#cockpit-context-next').disabled, false);
+  const next = await runner('control_cockpit', { action: 'next' });
+  assert.equal(next.ok, true, next.error);
+  assert.equal(next.state.subject.id, MILITARY.icao24);
+});
+
+test('direct aircraft Cockpit entry syncs Contacts subject and accepts Next immediately', async (t) => {
+  const { coordinator, cockpit, contacts, subject, $ } =
+    await civilRideWithMilitaryNext(t);
+  const selections = [];
+  const select = ({ detail }) => selections.push(detail);
+  window.addEventListener('gev:awareness-subject-selected', select);
+  t.after(() =>
+    window.removeEventListener('gev:awareness-subject-selected', select),
+  );
+  assert.equal(contacts.getContextSnapshot(), null);
+  assert.equal(cockpit.enter(), true);
+  assert.deepEqual(selections, [{ ...subject, origin: 'user' }]);
+  assert.equal(getSelectedEntityContext()?.id, CIVIL.icao24);
+  assert.equal(coordinator.getCockpitState().navigation.canNext, true);
+  await nextTick();
+  const airlines = Boolean($('.cockpit-context-airlines'));
+  const nextDisabled = $('#cockpit-context-next').disabled;
+  const advanced = cockpit.navigateContext(1, { origin: 'user' });
+  assert.deepEqual(
+    { airlines, nextDisabled, advanced },
+    { airlines: false, nextDisabled: false, advanced: true },
+  );
+  assert.equal(coordinator.getCockpitState().subject.id, MILITARY.icao24);
+});
+
+test('voice Cockpit entry skips selection when Contacts already has the flight or is off', (t) => {
+  for (const enabled of [['military', 'military-awareness'], ['military']]) {
+    const { coordinator, subject, selections } = trackedMilitaryFlight(
+      t,
+      enabled,
+    );
+    if (enabled.includes('military-awareness')) {
+      coordinator.services.militaryAwarenessLayer.getContextSnapshot = () => ({
+        subject: { layerId: 'military', id: subject.id },
+      });
+    }
+    const result = coordinator.controlCockpit('enter');
+    assert.equal(result.ok, true, result.error);
+    assert.deepEqual(selections, []);
+  }
+});
+
 test('voice enters without Contacts when the ridden layer is on', (t) => {
   const { coordinator, cockpit } = fixture(t, {
     enabled: ['flights'],
@@ -333,28 +608,25 @@ test('other layers may be turned off during a session; the ridden layer ends it'
   assert.equal(cockpit.active, false, 'the ridden layer going off ends it');
 });
 
-test('the readout offers the same entry, labelled by kind, and enters on click', async (t) => {
-  const { $, cockpit, pinia } = fixture(t, {
+test("a tracked aircraft offers the entry, and the card's request enters it", async (t) => {
+  const { $, cockpit, store } = fixture(t, {
     enabled: ['flights'],
     tracked: { layerId: 'flights', info: CIVIL },
   });
-  useHudStore(pinia);
-  const readoutEntry = $('#cockpit-entry-readout');
-  assert.equal(readoutEntry.hidden, true, 'hidden until entry is available');
+  assert.ok(!store.presence?.entryAvailable, 'no entry until it is available');
   cockpit.syncEntry();
   await nextTick();
-  assert.equal(readoutEntry.hidden, false);
-  assert.match(readoutEntry.textContent, /flight/);
-  assert.match(readoutEntry.textContent, /COCKPIT/);
-  assert.equal(
-    $('#cockpit-entry').hidden,
-    false,
-    'the Contacts entry follows the same presence',
-  );
-  readoutEntry.click();
+  assert.equal(store.presence.entryAvailable, true);
+  assert.equal(store.presence.entryKind, 'aircraft');
+  assert.equal($('#intel-hud button'), null, 'the HUD has no entry of its own');
+  store.act('enter', { layerId: 'flights', id: CIVIL.icao24 });
   await nextTick();
   assert.equal(cockpit.active, true);
-  assert.equal(readoutEntry.hidden, true, 'inside, there is nothing to enter');
+  assert.equal(
+    store.presence.entryAvailable,
+    false,
+    'inside, there is nothing to enter',
+  );
 });
 
 const AIR_AND_SEA = [
@@ -398,8 +670,7 @@ function contactsCoordinator() {
   const dependencies = createDependencies({
     state,
     services: {},
-    parts: { subject: {}, focus: {} },
-    source: null,
+    parts: { subject: { currentSelectedVesselSubject: () => null }, focus: {} },
   });
   return {
     id: 'military-awareness',
@@ -534,8 +805,10 @@ test('a ride handed to an aircraft on a layer Contacts turned on keeps that laye
   await settle();
   assert.equal(cockpit.enter(), true);
   // NEXT hands the view to a military aircraft; Contacts turned its layer on.
+  // The follow's change adopts it as the ridden aircraft: the Cockpit
+  // takes the camera from the follow.
   retrack({ layerId: 'military', info: MILITARY });
-  assert.equal(cockpit._adoptTrackedEntity(performance.now()), true);
+  assert.equal(followedOf(cockpit.viewer), null, 'adopted');
   assert.equal(cockpit.readSubjectLayerId(), 'military');
   await manager.setEnabled('ais-live-vessels', false, { origin: 'user' });
   await settle();
@@ -587,35 +860,21 @@ test('without a Cockpit, ending Contacts restores the layers it found', async (t
   assert.deepEqual(on(manager), [], 'Live Flights goes back off');
 });
 
-test('the readout entry reads BRIDGE for a selected vessel', async (t) => {
-  const { $, store } = fixture(t);
-  store.publishPresence({
-    active: false,
-    entryAvailable: true,
-    entryKind: 'vessel',
-    subjectKind: null,
-    tr3b: null,
-  });
-  await nextTick();
-  const readoutEntry = $('#cockpit-entry-readout');
-  assert.equal(readoutEntry.hidden, false);
-  assert.match(readoutEntry.textContent, /directions_boat/);
-  assert.match(readoutEntry.textContent, /BRIDGE/);
-});
-
-test('without providers the built-in order decides: a vessel selected after an aircraft still reads COCKPIT', async (t) => {
-  const { $, cockpit, store, selectVessel } = fixture(t, {
+test('without providers the built-in order decides: a vessel selected after an aircraft still offers the aircraft', async (t) => {
+  // Selection times come from a clock the test moves.
+  let now = 1_000;
+  t.mock.method(performance, 'now', () => now);
+  const { cockpit, store, selectVessel } = fixture(t, {
     enabled: ['flights', 'ais-live-vessels'],
     tracked: { layerId: 'flights', info: CIVIL },
   });
   cockpit.syncEntry();
   assert.equal(store.presence.entryKind, 'aircraft');
-  await new Promise((resolve) => setTimeout(resolve, 2));
+  now += 1_000;
   selectVessel(VESSEL);
   cockpit.syncEntry();
   await nextTick();
   assert.equal(store.presence.entryKind, 'aircraft');
-  assert.match($('#cockpit-entry-readout').textContent, /COCKPIT/);
   // And the other way round: an aircraft tracked after the vessel.
   const later = fixture(t, {
     enabled: ['flights', 'ais-live-vessels'],
@@ -623,38 +882,38 @@ test('without providers the built-in order decides: a vessel selected after an a
   });
   later.cockpit.syncEntry();
   assert.equal(later.store.presence.entryKind, 'vessel');
-  await new Promise((resolve) => setTimeout(resolve, 2));
+  now += 1_000;
   later.retrack({ layerId: 'flights', info: CIVIL });
   later.cockpit.syncEntry();
   assert.equal(later.store.presence.entryKind, 'aircraft');
 });
 
-test('a tracked satellite needs Satellites on for the ORBIT entry', async (t) => {
-  const { $, cockpit } = fixture(t, { satellite: SATELLITE });
+test('a tracked satellite needs Satellites on for the orbital entry', async (t) => {
+  const { cockpit, store } = fixture(t, { satellite: SATELLITE });
   cockpit.syncEntry();
   await nextTick();
-  assert.equal($('#cockpit-entry').hidden, true, 'Satellites off: no entry');
+  assert.equal(
+    store.presence.entryAvailable,
+    false,
+    'Satellites off: no entry',
+  );
   assert.equal(cockpit.enter(), false);
 });
 
-test('with Satellites on, the tracked satellite offers ORBIT and reports itself', async (t) => {
-  const { $, cockpit, coordinator, pinia } = fixture(t, {
+test('with Satellites on, the tracked satellite offers the orbital view and reports itself', async (t) => {
+  const { cockpit, coordinator, store } = fixture(t, {
     enabled: ['satellites'],
     satellite: SATELLITE,
   });
-  useHudStore(pinia);
   cockpit.syncEntry();
   await nextTick();
-  for (const selector of ['#cockpit-entry', '#cockpit-entry-readout']) {
-    assert.equal($(selector).hidden, false, selector);
-    assert.match($(selector).textContent, /satellite_alt/);
-    assert.match($(selector).textContent, /ORBIT/);
-  }
+  assert.equal(store.presence.entryAvailable, true);
+  assert.equal(store.presence.entryKind, 'satellite');
   // Voice stays aircraft-only: it neither offers nor takes the satellite.
   assert.equal(coordinator.getCockpitState().entryAllowed, false);
   assert.equal(coordinator.controlCockpit('enter').ok, false);
   assert.equal(cockpit.active, false);
-  $('#cockpit-entry-readout').click();
+  store.act('enter', { layerId: 'satellites', id: SATELLITE.id });
   await nextTick();
   assert.equal(cockpit.active, true);
   assert.equal(cockpit.subjectKind, 'satellite');
@@ -669,8 +928,8 @@ test('with Satellites on, the tracked satellite offers ORBIT and reports itself'
   });
 });
 
-test('tracked debris offers no ORBIT entry and refuses to be entered', async (t) => {
-  const { $, cockpit } = fixture(t, {
+test('tracked debris offers no orbital entry and refuses to be entered', async (t) => {
+  const { cockpit, store } = fixture(t, {
     enabled: ['satellites'],
     satellite: {
       ...SATELLITE,
@@ -683,8 +942,7 @@ test('tracked debris offers no ORBIT entry and refuses to be entered', async (t)
   });
   cockpit.syncEntry();
   await nextTick();
-  for (const selector of ['#cockpit-entry', '#cockpit-entry-readout'])
-    assert.equal($(selector).hidden, true, selector);
+  assert.equal(store.presence.entryAvailable, false);
   assert.equal(cockpit.enter(), false);
   assert.equal(cockpit.enter({ kind: 'satellite' }), false);
   assert.equal(cockpit.active, false);
@@ -744,7 +1002,7 @@ test("a provider's subject needs only its own layer, and never a Context change 
   const off = fixture(t, { subjects: [provider] });
   off.cockpit.syncEntry();
   await nextTick();
-  assert.equal(off.$('#cockpit-entry').hidden, true, 'its layer is off');
+  assert.equal(off.store.presence.entryAvailable, false, 'its layer is off');
   assert.equal(off.cockpit.enter(), false);
   const on = fixture(t, {
     enabled: ['example-layer'],
@@ -754,13 +1012,15 @@ test("a provider's subject needs only its own layer, and never a Context change 
   changing = true;
   on.cockpit.syncEntry();
   await nextTick();
-  assert.equal(on.$('#cockpit-entry').hidden, true, 'Context is changing');
+  assert.equal(on.store.presence.entryAvailable, false, 'Context is changing');
   changing = false;
   on.cockpit.syncEntry();
   await nextTick();
-  assert.equal(on.$('#cockpit-entry').hidden, false);
-  assert.match(on.$('#cockpit-entry').textContent, /RIDE/);
-  assert.match(on.$('#cockpit-entry-readout').textContent, /commute/);
+  assert.equal(on.store.presence.entryAvailable, true);
+  assert.deepEqual(on.store.presence.entryFace, {
+    icon: 'commute',
+    label: 'RIDE',
+  });
 });
 
 test("a provider's view reports its subject, refuses voice entry and ends with its layer", async (t) => {
@@ -854,4 +1114,80 @@ test('a malformed provider is left out and the built-in kinds are unchanged', as
   cockpit.syncEntry();
   assert.equal(cockpit.enter(), true);
   assert.equal(cockpit.subjectKind, 'aircraft');
+});
+
+// A requested-layer entry finds its aircraft in that layer, from the
+// aircraft the camera follows; it never asks Contacts.
+function retargetFixture(t, nearby) {
+  const { coordinator } = fixture(t, {
+    enabled: ['flights', 'military'],
+    tracked: { layerId: 'flights', info: CIVIL },
+  });
+  const tracked = [];
+  const searches = [];
+  coordinator.services.militaryAwarenessLayer.navigateNext = () =>
+    assert.fail('entry must not navigate through Contacts');
+  coordinator.services.flightsLayer.getTrackedSubject = () => ({
+    layerId: 'flights',
+    id: CIVIL.icao24,
+    position: { x: 1, y: 2, z: 3 },
+  });
+  coordinator.services.militaryFlightsLayer.getNearby = (...args) => {
+    searches.push(args);
+    return nearby;
+  };
+  coordinator.services.militaryFlightsLayer.trackById = (id, options) => {
+    tracked.push([id, options.origin]);
+    return true;
+  };
+  return { coordinator, tracked, searches };
+}
+
+test('a voice entry asking for a military class follows the nearest match without Contacts', (t) => {
+  const { coordinator, tracked, searches } = retargetFixture(t, [
+    { icao24: 'jet1', aircraftClass: 'fighter', distance: 10 },
+    { icao24: 'helo1', aircraftClass: 'helicopter', distance: 20 },
+    { icao24: 'helo2', aircraftClass: 'helicopter', distance: 30 },
+  ]);
+  const result = coordinator._retargetCockpitEntryLayer({
+    targetLayer: 'military',
+    aircraftClass: 'helicopter',
+    currentTarget: { layerId: 'flights', id: CIVIL.icao24 },
+    selectedTarget: null,
+  });
+  assert.deepEqual(result, { ok: true, retargeted: true });
+  assert.deepEqual(tracked, [['helo1', 'voice']]);
+  // Searched from the followed aircraft, among the aircraft the person's
+  // filters show: never the hidden ones.
+  assert.deepEqual(searches[0][0], { x: 1, y: 2, z: 3 });
+  assert.equal(searches[0][3], undefined);
+});
+
+test('a voice entry whose followed aircraft already matches stays on it', (t) => {
+  const { coordinator, tracked } = retargetFixture(t, [
+    { icao24: 'helo1', aircraftClass: 'helicopter', distance: 0 },
+  ]);
+  const result = coordinator._retargetCockpitEntryLayer({
+    targetLayer: 'military',
+    aircraftClass: 'helicopter',
+    currentTarget: { layerId: 'military', id: 'helo1' },
+    selectedTarget: null,
+  });
+  assert.deepEqual(result, { ok: true, retargeted: false });
+  assert.deepEqual(tracked, []);
+});
+
+test('a voice entry with no matching aircraft says so and follows nothing', (t) => {
+  const { coordinator, tracked } = retargetFixture(t, [
+    { icao24: 'jet1', aircraftClass: 'fighter', distance: 10 },
+  ]);
+  const result = coordinator._retargetCockpitEntryLayer({
+    targetLayer: 'military',
+    aircraftClass: 'helicopter',
+    currentTarget: { layerId: 'flights', id: CIVIL.icao24 },
+    selectedTarget: null,
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /No helicopter military contact is available/);
+  assert.deepEqual(tracked, []);
 });

@@ -17,6 +17,7 @@ import {
   localeOptionCode,
 } from '../../localePicker.js';
 import { vClassToggle } from '../../rail/classToggle.js';
+import UiButton from '../../kit/UiButton.vue';
 
 // The interface language picker. The model in localePicker.js holds the
 // list, search, active option and keyboard rules; this renders it and wires
@@ -30,6 +31,8 @@ const props = defineProps({
   nativeNames: { type: Object, default: () => LOCALE_NAMES },
   searchThreshold: { type: Number, default: LOCALE_SEARCH_THRESHOLD },
 });
+
+const emit = defineEmits(['open-change']);
 
 const model = createLocalePickerModel({
   locales: props.locales,
@@ -87,16 +90,18 @@ let swallowSpaceKeyup = false;
 function close({ restoreFocus = false } = {}) {
   if (!model.open) return;
   model.closeList();
+  emit('open-change', false);
   render();
   globalThis.removeEventListener('keydown', onWindowKeyDown, true);
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
-  if (restoreFocus) button.value?.focus({ preventScroll: true });
+  if (restoreFocus) button.value?.$el.focus({ preventScroll: true });
 }
 
-// The list is closed on screen before the shell switches.
+// The list is closed on screen before the shell switches. Choosing the shown
+// language goes to the shell too: it changes nothing, unless another
+// language is still loading, which it cancels.
 async function choose(code) {
   close({ restoreFocus: true });
-  if (code === props.current) return;
   await nextTick();
   props.onSelect(code);
 }
@@ -104,6 +109,7 @@ async function choose(code) {
 async function open() {
   if (model.open) return;
   model.openList();
+  emit('open-change', true);
   if (search.value) search.value.value = '';
   render();
   // Window capture runs before the document-level shortcut handlers
@@ -179,7 +185,7 @@ function onFocusOut(event) {
 }
 
 onMounted(() => {
-  if (props.focus) button.value?.focus({ preventScroll: true });
+  if (props.focus) button.value?.$el.focus({ preventScroll: true });
 });
 onBeforeUnmount(() => close());
 
@@ -188,11 +194,11 @@ defineExpose({ open, close, isOpen: () => model.open });
 
 <template>
   <div id="locale-picker" ref="root" class="locale-picker" v-class-toggle="{ 'is-open': view.open }" @focusout="onFocusOut">
-    <button ref="button" class="locale-picker-button" type="button" aria-haspopup="listbox" :aria-expanded="String(view.open)" :aria-controls="ids.popup" :aria-label="buttonLabel" :title="t('Change the interface language')" @click="onButtonClick" @keydown="onButtonKeyDown" @keyup="onButtonKeyUp">
+    <UiButton ref="button" class="locale-picker-button" aria-haspopup="listbox" :aria-expanded="String(view.open)" :aria-controls="ids.popup" :aria-label="buttonLabel" :title="t('Change the interface language')" @click="onButtonClick" @keydown="onButtonKeyDown" @keyup="onButtonKeyUp">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="locale-picker-globe"><path v-for="d in LOCALE_PICKER_ICONS.globe.stroke" :key="d" :d="d" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
       <span class="locale-picker-code" translate="no" aria-hidden="true">{{ current.toUpperCase() }}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="locale-picker-caret"><path v-for="d in LOCALE_PICKER_ICONS.caret.fill" :key="d" :d="d" fill="currentColor" /></svg>
-    </button>
+    </UiButton>
     <div :id="ids.popup" class="locale-picker-popup" :hidden="!view.open">
       <div :id="ids.heading" class="locale-picker-heading">{{ t('Interface language') }}</div>
       <input v-if="model.searchable" ref="search" class="locale-picker-search" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="true" :aria-controls="ids.listbox" :aria-label="t('Search languages')" :placeholder="t('Search languages')" :aria-activedescendant="activeDescendant" @input="onSearchInput" />

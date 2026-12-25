@@ -14,7 +14,7 @@ const keys = (value, allowed) =>
   Object.keys(value).every((key) => allowed.includes(key));
 
 // Only text and function exchanges may cross this route, never media or config.
-export function validChatContents(contents, names) {
+function validChatContents(contents, names) {
   return (
     Array.isArray(contents) &&
     contents.length > 0 &&
@@ -101,7 +101,8 @@ export function createGeminiChatHandler({
       if (!model || /live|audio|tts/i.test(model)) return { errorStatus: 503 };
       if (
         !object(input) ||
-        !keys(input, ['contents']) ||
+        !keys(input, ['contents', 'final']) ||
+        (input.final !== undefined && input.final !== true) ||
         !validChatContents(input.contents, null)
       )
         return null;
@@ -128,6 +129,10 @@ export function createGeminiChatHandler({
               ),
             },
           ],
+          // A turn's last request, past its tool limit, answers with no tools.
+          ...(input.final
+            ? { toolConfig: { functionCallingConfig: { mode: 'NONE' } } }
+            : {}),
           generationConfig: {
             responseModalities: ['TEXT'],
             maxOutputTokens: 4096,

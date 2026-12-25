@@ -16,13 +16,12 @@ import {
 } from '../../sources/vectorTiles.js';
 import {
   buildOverpassQuery,
+  nearestToCentre,
   normalizeAlprNode,
   validateAlprSnapshot,
 } from './records.js';
-import { decodeAlprTile } from './tileRecords.js';
-// Marks text for i18n extraction; the UI translates it with t(). Kept local
-// because AI tool services import this module outside the browser.
-const msg = (text) => text;
+import { decodeAlprCoverageTile, decodeAlprTile } from './tileRecords.js';
+import { msg } from '../../i18n/marker.js';
 
 export const DEFLOCK_TILE_ORIGIN = 'https://deflock.dontgetflocked.com';
 const EXISTING_TILE_ORIGIN = 'https://tiles.dontgetflocked.com';
@@ -111,8 +110,13 @@ export function createAlprTileSource({
     createVectorTileSource({
       tileJsonUrl: `${tileOrigin}/cameras-${country}-hourly.json`,
       allowedOrigin: tileOrigin,
-      decode: decodeAlprTile,
+      // Below z9 the extract holds every camera as a bare point: coverage.
+      decode: (bytes, z, x, y) =>
+        z < DETAIL_MIN_ZOOM
+          ? decodeAlprCoverageTile(bytes, z, x, y)
+          : decodeAlprTile(bytes, z, x, y),
       fetchImpl: tileFetchImpl,
+      respectRetryAfter: true,
       maxTiles: DETAIL_MAX_TILES,
       ttlMs: 60 * 60 * 1000,
       now,
@@ -127,8 +131,10 @@ export function createAlprTileSource({
      * @param {{south:number, west:number, north:number, east:number}} box View box.
      * @param {AbortSignal} [signal] Cancellation.
      * @returns {Promise<{records: Array<object>, stale: boolean, saturated: boolean,
-     *   noCoverage?: boolean, zoomIn?: boolean, coverage?: object, zoom?: number}>}
-     *   Records inside the fetched tiles; `coverage` is those tiles' bounds.
+     *   partial?: boolean, noCoverage?: boolean, zoomIn?: boolean, coverage?: object,
+     *   zoom?: number, retryAfterSec?: number}>}
+     *   Records inside the fetched tiles; `coverage` is those tiles' bounds;
+     *   `partial`: a tile was refused or failed.
      */
     async fetch(box, signal) {
       if (!validAlprBox(box))
@@ -165,6 +171,7 @@ export function createAlprTileSource({
       let covered = false,
         partial = false;
       const failures = [];
+      let retryAfterSec = 0;
       for (const [index, source] of sources.entries()) {
         if (
           index === 1 &&
@@ -189,6 +196,7 @@ export function createAlprTileSource({
           covered = true;
           const result = await source.fetchBounds(box, { zoom, signal });
           partial ||= result.partial;
+          retryAfterSec = Math.max(retryAfterSec, result.retryAfterSec ?? 0);
           for (const record of result.tiles.flat())
             records.set(record.id, precise(record, zoom));
         } catch (error) {
@@ -204,17 +212,53 @@ export function createAlprTileSource({
       partial ||= failures.length > 0;
       const list = [...records.values()];
       const truncated = list.length > SOURCE_RECORD_LIMIT;
+      // Keep the cameras nearest the view centre when a dense metro overflows.
+      if (truncated) list = nearestToCentre(list, box, SOURCE_RECORD_LIMIT);
       return {
         records: nearestRecords(list, box),
         stale: false,
         saturated: partial || truncated,
+        partial,
         noCoverage: !covered,
         // A partial or truncated read does not cover its tiles; reuse only the box.
         coverage: partial || truncated ? { ...box } : coverage,
         zoom,
+        ...(retryAfterSec > 0 && { retryAfterSec }),
       };
     },
     detailZoom: alprDetailZoom,
+    /**
+     * Camera counts per cell across both extracts, from each one's single z0
+     * heat tile (one request per country, cached an hour).
+     * @param {AbortSignal} [signal] Cancellation.
+     * @returns {Promise<{cells: Array<[number, number, number]>, partial: boolean, retryAfterSec?: number}>} Cells, whether an extract is missing and its requested wait.
+     */
+    async coverage(signal) {
+      const world = { south: -85, west: -180, north: 85, east: 180 };
+      const reads = await Promise.allSettled(
+        sources.map((source) =>
+          source.fetchBounds(world, {
+            zoom: 0,
+            tiles: [{ z: 0, x: 0, y: 0 }],
+            signal,
+          }),
+        ),
+      );
+      signal?.throwIfAborted();
+      const good = reads.filter((read) => read.status === 'fulfilled');
+      const longestWait = reads
+        .filter((read) => read.status === 'rejected')
+        .map((read) => read.reason)
+        .sort((a, b) => (b.retryAfterSec ?? 0) - (a.retryAfterSec ?? 0))[0];
+      if (!good.length) throw longestWait;
+      return {
+        cells: good.flatMap((read) => read.value.tiles.flat()),
+        partial: good.length < reads.length,
+        ...(longestWait?.retryAfterSec && {
+          retryAfterSec: longestWait.retryAfterSec,
+        }),
+      };
+    },
     destroy() {
       for (const source of sources) source.clear();
       precision.clear();
@@ -308,6 +352,7 @@ export function createCombinedAlprSource({
         records: nearestRecords(all, box),
         stale: good.some((r) => r.stale),
         saturated,
+        partial: failed.length > 0,
         partialSources: failed.length > 0,
         noCoverage: good.every((r) => r.noCoverage),
         zoomIn: good.every((r) => r.zoomIn),
@@ -370,7 +415,14 @@ export function createOverpassAlprSource({
           : response.status === 504
             ? 'Overpass timed out'
             : 'Overpass temporarily unavailable';
-      throw new Error(message);
+      const retryHeader = response.headers?.get?.('retry-after');
+      const retryAfterSec =
+        retryHeader != null && /^\d+$/.test(String(retryHeader).trim())
+          ? Number(retryHeader)
+          : 0;
+      const error = new Error(message);
+      if (retryAfterSec > 0) error.retryAfterSec = retryAfterSec;
+      throw error;
     }
     const stale = response.headers.get('x-overpass-cache') === 'STALE';
     const payload = await response.json();

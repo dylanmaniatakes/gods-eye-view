@@ -1,4 +1,3 @@
-import * as Cesium from 'cesium';
 import { DEFAULT_SATELLITE_CLASSES } from './classes.js';
 import { worldClock, worldTimeFor } from '../../time/worldClock.js';
 
@@ -19,30 +18,56 @@ export function createState({ services }) {
   // satelliteClass, ucs, satcat } } — class, UCS and SATCAT records from
   // src/layers/satellites/classes.js and the sources the update read.
 
+  /**
+   * The satellite catalog, NORAD id → entry. Readers use `get`, `has`,
+   * `size`, `forEach`, `values()`, `entries()` and `for…of`.
+   *
+   * An entry read from the catalog is valid until the next read or step of
+   * the catalog: the next `get`, or the next entry of a `forEach`, `for…of`
+   * or `values()` walk. A catalog may hold its entries in arrays and answer
+   * every read with one reused view. So keep the NORAD id, not the entry,
+   * and read again by id; read the fields needed before anything that may
+   * read the catalog (another entry, a class or style check, the tracked
+   * sample), and never keep an entry in a Map, Set, closure, record, cache
+   * or answer, or across a frame or an `await`. An entry's `satrec`,
+   * `sensor` (a sensors.js pack entry), `groups` and the `cockpitIdentity`
+   * written on it may be kept: the catalog keeps those objects alive an id.
+   * Its other object fields (`ucs`, `satcat`) are read with the entry.
+   * src/testSupport/leasedCatalog.mjs is such a catalog, and
+   * catalogLifetime.test.mjs runs the layer's tests against it.
+   * @type {Map<number, object>}
+   */
   state._catalog = new Map();
 
-  state._pointCollection = null;
+  /** The draw sets (`{points, tracked, rings}`), owned by the rendering part. */
+  state._sets = null;
 
   state._points = new Map();
-  // noradId → point primitive
+  // noradId → the point item its dot is drawn from (the rendering part's)
   /** Stable lightweight records reused by the detection overlay between updates. */
 
   state._detectionObjects = new Map();
+  /** The array getDetectableObjects fills and returns on every call. */
+  state._detectionResult = [];
 
-  // noradId → { primitive, gmstAtBake }
-  // primitive is a one-instance Cesium.Primitive holding the ring baked in ECEF
-  // at gmstAtBake; the preRender tick re-aligns it to current GMST by updating
-  // its modelMatrix (rigid Z-rotation — no geometry rebuild, WS-D1).
+  // noradId → { base, gmstAtBake, item }, owned by the rendering part: base
+  // is the ring baked in ECEF at gmstAtBake; the preRender tick turns it to
+  // current GMST (rigid Z-rotation, WS-D1) into the line item drawn.
 
   state._orbitPaths = new Map();
 
   state._count = 0;
 
   state._lastUpdate = null;
+  state._countCompletedAt = null;
 
-  /** @type {string|null} Surfaced feed error (e.g. CelesTrak outage) for the layer chip. */
+  /** @type {string|null} Surfaced fatal feed error (e.g. CelesTrak unreachable). */
 
   state._lastError = null;
+
+  /** @type {number} Number of CelesTrak groups unavailable in the latest partial refresh. */
+
+  state._partialFailedCount = 0;
 
   // Cache provenance belongs to admitted core and dense records separately.
   state._coreStale = false;
@@ -52,7 +77,11 @@ export function createState({ services }) {
   // When _satcatState was last set (Date.now()); a current read is kept
   // SATCAT_KEEP_MS (src/layers/satellites/ingestion.js).
   state._satcatReadAtMs = Number.NEGATIVE_INFINITY;
+  /** Group paths whose SATCAT endpoint returned 400/404 (bounded suppression). */
+  state._satcatUnsupportedGroups = new Set();
   state._denseStale = false;
+  state._coreCountIncomplete = false;
+  state._denseFallback = false;
 
   state._activeUpdateControllers = new Set();
 
@@ -64,6 +93,10 @@ export function createState({ services }) {
 
   state._lastPropagation = 0;
 
+  // The world time of the last frame that reckoned the points (motion.js),
+  // NaN before the first.
+  state._lastReckonMs = NaN;
+
   state._lastRingRotation = 0;
 
   state._lastFocusUpdate = 0;
@@ -72,13 +105,17 @@ export function createState({ services }) {
 
   state._activeFocusCount = 0;
 
-  state._scratchFocusScreen = new Cesium.Cartesian2();
-
   state._enabled = false;
 
   // Click-to-track state
 
   state._trackedNorad = null;
+  /**
+   * The station the tracked satellite is docked to, by both orbits compared
+   * (tracking.js: when tracking begins, once a second, and after a catalog
+   * rebuild): its NORAD number, or null.
+   */
+  state._trackedDockedToStation = null;
 
   state._pendingTrackingRestore = null;
 
@@ -93,10 +130,12 @@ export function createState({ services }) {
   };
 
   state._trackedEntity = null;
+  /** The FollowTarget the camera follows the tracked satellite with. */
+  state._followTarget = null;
 
-  state._clickHandler = null;
+  state._clickSubscription = null;
 
-  /** @type {Cesium.Event.RemoveCallback|null} trackedEntityChanged listener disposer (cross-layer untrack) */
+  /** @type {(() => void)|null} follow-changed listener disposer (cross-layer untrack) */
 
   state._trackedEntityChangedRemove = null;
 
@@ -120,6 +159,15 @@ export function createState({ services }) {
 
   /** The imaging-sensor index, once loaded; null until then or if it failed. */
   state._sensors = null;
+
+  state._coreIds = [];
+  // norad ids of non-dense catalog entries, round-robin order
+
+  state._coreCursor = 0;
+  // next non-dense id to re-propagate in expanded round-robin mode
+
+  /** Canonical GNSS constellation currently highlighted from tracked selection, or null. */
+  state._constellationHighlight = null;
 
   state._denseIds = [];
   // norad ids of dense extras, round-robin order
@@ -154,7 +202,10 @@ export function createState({ services }) {
 
   /** @type {(() => void)|null} Manager callback: "this layer's row controls changed". */
 
-  state._rowControlsListener = null;
+  /** @type {{ invalidate: () => void } | null} the panels' handle, from init */
+  state._panel = null;
+  /** Moves when the positions worker answers (positionsClient.js). */
+  state._nearbyRevision = 0;
 
   /** @type {Set<number>} NORAD ids co-located with the tracked satellite. */
 
@@ -164,14 +215,15 @@ export function createState({ services }) {
 
   // Per-frame cache for the tracked satellite (WS-D2): dot, host readout, camera, and
   // getTrackedInfo all read one SGP4 sample per rendered frame, keyed on
-  // scene.frameState.frameNumber, so they never diverge in epoch.
+  // the rendered-frame number, so they never diverge in epoch.
 
   state._trackedFrameNumber = -1;
 
   state._trackedFrameGeo = null;
   // { longitude, latitude, altitude } or null
 
-  state._trackedFrameCartesian = new Cesium.Cartesian3();
+  // The matching ECEF sample; the rendering part creates it.
+  state._trackedFrameCartesian = null;
 
   /** Optional deterministic clock used only by the production-frame test seam. */
 
@@ -196,12 +248,6 @@ export function createState({ services }) {
 
   state.coverageChanged = () => worldClock.coverageChanged();
 
-  // Scratch variables
-
-  state._scratchCartesian = new Cesium.Cartesian3();
-
-  state._scratchRingRotation = new Cesium.Matrix3();
-
   /** Update the explicit model only when the rounded altitude line changes. */
   /** Epoch of the last shared-context refresh for the tracked satellite. */
 
@@ -209,6 +255,7 @@ export function createState({ services }) {
 
   state._lookupTleText = null;
 
-  state._lookupTleEntries = [];
+  /** A WeakRef to `_lookupTleText`'s parsed entries (`lookupTleEntries`). */
+  state._lookupTleEntries = null;
   return state;
 }

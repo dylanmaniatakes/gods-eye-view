@@ -226,3 +226,13 @@ test('County EMS keeps Chester aliases and directs record questions to generic c
     /get_county_incidents/,
   );
 });
+
+test('drone airspace and wildlife sightings stay out of voice and the analyst', () => {
+  for (const id of ['drone-airspace', 'wildlife-sightings']) {
+    assert.ok(Object.hasOwn(VOICE_OFF_LAYERS, id), `${id} is voice-off`);
+    assert.ok(
+      !Object.hasOwn(ANALYST_LAYERS, id),
+      `${id} has no analyst records`,
+    );
+  }
+});

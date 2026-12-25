@@ -29,6 +29,9 @@
 
 import { loadBundledJson } from './bundledJson.js';
 import { createRetryableLoader } from './retryableLoad.js';
+import { pointInRing } from '../geoDistance.js';
+
+export { pointInRing };
 
 const FOLD = {
   ß: 'ss',
@@ -120,22 +123,6 @@ export function decodeRing(encoded, decimals) {
     ring.push([x / factor, y / factor]);
   }
   return ring;
-}
-
-/** Even-odd point-in-ring test; ring is [[lon, lat], …], open or closed. */
-export function pointInRing(ring, lat, lon) {
-  if (!Array.isArray(ring) || ring.length < 3) return false;
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    if (
-      yi > lat !== yj > lat &&
-      lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
-    )
-      inside = !inside;
-  }
-  return inside;
 }
 
 /**
@@ -674,6 +661,9 @@ function toResult(scored, candidateCount) {
     region: null,
     regionCode: feature.postal || null,
     country: feature.country,
+    // The other names the pack gives a country ("Serbia" for the Republic of
+    // Serbia).
+    ...(entry.kind === 'country' ? { altNames: feature.alt || [] } : {}),
     id: feature.iso || null,
     source: 'natural-earth',
     polygons,
@@ -799,7 +789,7 @@ async function stateCandidates(parsed, { allowAmbiguous = false } = {}) {
  *   source:'natural-earth'|'us-census',
  *   polygons:Array<Array<Array<[number,number]>>>, ring:Array<[number,number]>,
  *   bbox:number[], areaKm2:number, label:{lat:number, lon:number},
- *   candidates:number}} AdminArea
+ *   candidates:number, altNames?:string[]}} AdminArea
  */
 export async function findAdminArea(query, { near = null } = {}) {
   const parsed = parseAdminQuery(query);

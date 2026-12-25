@@ -16,6 +16,7 @@
  * Pure data: no Cesium, DOM or Node imports (the server imports this module).
  * @module voice/layerManifest
  */
+import { OSM_FACT_FIELDS } from '../data/osmFacts.js';
 
 /**
  * Field type shorthands: n = number, t = text, f = flag (boolean),
@@ -30,6 +31,7 @@ const AIRCRAFT_FIELDS = {
   callsign: ['t'],
   icao24: ['t'],
   originCountry: ['t'],
+  flag: ['t'],
   operator: ['t'],
   aircraftClass: ['t'],
   military: ['f'],
@@ -120,6 +122,9 @@ const layers = [
         routeDestination: ['t'],
       },
       viewportLoaded: true,
+      // On the regional fallback feed a region or area count holds only the
+      // aircraft loaded around the view.
+      viewportAreas: true,
     },
   },
   {
@@ -162,8 +167,13 @@ const layers = [
         name: ['t'],
         mmsi: ['t'],
         shipType: ['t'],
+        vesselCategory: ['t'],
+        flag: ['t'],
         destination: ['t'],
       },
+      viewportLoaded: true,
+      viewportAreas: true,
+      viewportNote: 'the ships layer loads by viewport',
     },
   },
   {
@@ -265,6 +275,7 @@ const layers = [
         behavior: ['t'],
         complexity: ['t'],
         discoveredTime: ['ms'],
+        lastGrowthTime: ['ms'],
       },
       timeField: 'discoveredTime',
     },
@@ -313,15 +324,29 @@ const layers = [
     context: false,
     query: {
       fields: {
-        value: ['n', 'AQHI'],
+        value: ['n'],
+        units: ['t'],
+        parameter: ['t'],
+        averagingMinutes: ['n', 'min'],
+        kind: ['t'],
+        note: ['t'],
+        pm25: ['n', 'µg/m³'],
+        pm10: ['n', 'µg/m³'],
+        o3: ['n', 'µg/m³'],
+        no2: ['n', 'µg/m³'],
+        so2: ['n', 'µg/m³'],
+        co: ['n', 'mg/m³'],
         band: ['t'],
         scale: ['t'],
         provider: ['t'],
         name: ['t'],
         zone: ['t'],
-        risk: ['t'],
         observedMs: ['ms'],
       },
+      viewportLoaded: true,
+      // A region or area count outside the view holds only what is loaded.
+      viewportAreas: true,
+      viewportNote: 'air-quality loads OpenAQ stations by viewport',
       timeField: 'observedMs',
     },
   },
@@ -329,11 +354,27 @@ const layers = [
     id: 'traffic',
     aliases: ['street traffic', 'road traffic', 'congestion'],
     context: false,
-    noQuery: 'road-speed overlay; no countable records',
+    noQuery: 'road-speed overlay; segments listed in Context, not counted',
   },
   {
     id: 'transit',
-    aliases: ['buses', 'trains', 'public transit', 'trams', 'subway'],
+    aliases: [
+      'buses',
+      'trains',
+      'public transit',
+      'trams',
+      'subway',
+      'trolleybus',
+      'trolleybuses',
+      'gondola',
+      'gondolas',
+      'cable car',
+      'cable cars',
+      'funicular',
+      'funiculars',
+      'monorail',
+      'monorails',
+    ],
     context: false,
     query: {
       fields: {
@@ -436,7 +477,9 @@ const layers = [
     id: 'military-installations',
     aliases: ['military bases', 'bases', 'installations'],
     context: true,
-    query: { fields: { name: ['t'], class: ['t'], kind: ['t'] } },
+    query: {
+      fields: { name: ['t'], originalName: ['t'], class: ['t'], kind: ['t'] },
+    },
   },
   {
     id: 'local-datacenters',
@@ -463,7 +506,7 @@ const layers = [
     id: 'telegeography-submarine-cables',
     aliases: ['submarine cables', 'undersea cables', 'cables', 'telegeography'],
     context: false,
-    noQuery: 'cable records are not loaded for queries',
+    noQuery: 'cable routes; listed in Context, not counted',
   },
   {
     // Results of the last osm_query ("hospitals in Kathmandu").
@@ -472,24 +515,30 @@ const layers = [
     context: false,
     query: {
       fields: {
-        name: ['t'],
+        ...OSM_FACT_FIELDS,
         kind: ['t'],
-        operator: ['t'],
+        brand: ['t'],
+        // The tag's own yes/no text.
         emergency: ['t'],
-        wheelchair: ['t'],
         openingHours: ['t'],
+        startDate: ['t'],
         city: ['t'],
+        // From the last osm_query's near and farFrom.
+        nearKm: ['n', 'km'],
+        nearName: ['t'],
+        farFromKm: ['n', 'km'],
+        farFromAtLeastKm: ['n', 'km'],
+        farFromName: ['t'],
       },
     },
   },
   {
-    // Global Context owns this layer; voice reaches it through
-    // set_context_mode, never a bare toggle.
+    // Cockpit owns the internal Contacts mode. Voice cannot toggle this layer.
     id: 'military-awareness',
     aliases: [],
     toggle: false,
     context: false,
-    noQuery: 'use set_context_mode contacts',
+    noQuery: 'not a voice layer; Context lists nearby aircraft',
   },
 ];
 
@@ -547,6 +596,8 @@ function normalizeEntry(entry) {
           window: entry.query.window || null,
           caveat: entry.query.caveat || null,
           viewportLoaded: entry.query.viewportLoaded === true,
+          viewportAreas: entry.query.viewportAreas === true,
+          viewportNote: entry.query.viewportNote || null,
         })
       : null,
   });

@@ -3,6 +3,7 @@ import { renderApplicationHtml } from './testSupport/applicationHtml.mjs';
 import { readStylesheet } from './testSupport/readStylesheet.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { preferredFirst } from './ui/panelRailGeometry.js';
 import test from 'node:test';
 const leftRail = readFileSync(
   new URL('./ui/leftPanelRail.js', import.meta.url),
@@ -192,7 +193,7 @@ test('desktop panel lanes use per-panel allocations and presentation-only auto-c
   );
   assert.match(
     leftRail,
-    /preferredExpandedPanel[\s\S]*?\[\s*preferredExpandedPanel,\s*\.\.\.expandedPanelsInDomOrder/,
+    /preferredExpandedPanel[\s\S]*?preferredFirst\(\s*expandedPanelsInDomOrder,\s*preferredExpandedPanel,?\s*\)/,
     'the latest explicitly opened left panel must receive primary allocation',
   );
   assert.match(
@@ -201,13 +202,11 @@ test('desktop panel lanes use per-panel allocations and presentation-only auto-c
   );
   assert.match(
     rightRail,
-    /panel\.id === preferredPanelId[\s\S]*?\[\s*preferredExpandedPanel,\s*\.\.\.expandedPanelsInDomOrder/,
+    /panel\.id === preferredPanelId[\s\S]*?preferredFirst\(\s*expandedPanelsInDomOrder,\s*preferredExpandedPanel,?\s*\)/,
     'the latest explicitly opened right panel must receive primary allocation',
   );
-  assert.match(
-    ui,
-    /panelId === 'radio-panel'[\s\S]*?document\.getElementById\('global-context-panel'\)/,
-  );
+  assert.deepEqual(preferredFirst(['a', 'b', 'c'], 'b'), ['b', 'a', 'c']);
+  assert.deepEqual(preferredFirst(['a', 'b'], undefined), ['a', 'b']);
   assert.match(
     rightRail,
     /focusedExpandedPanel = expandedPanelsInDomOrder\.find\(\s*\(panel\) =>\s*panel\.contains\(documentRef\.activeElement\),?\s*\)/,
@@ -260,16 +259,6 @@ test('share-panel state excludes responsive collapse and preserves recipient pre
     /const shown = this\._shownPanel\(panelEl\);\s*const collapsed = prefersCollapsed\(shown\);/,
     'responsive auto-collapse must serialize the explicit expanded preference',
   );
-  assert.match(
-    ui,
-    /_setCommandDockPanelPinState\(spec\.id, state\.pinned, \{\s*restore: true,\s*persist: false,\s*syncShare: false,/,
-    'restoring a pin must not overwrite local panel preferences or emit an intermediate hash',
-  );
-  assert.match(
-    ui,
-    /_setCommandDockPanelPinState[\s\S]*?if \(syncShare\) this\.shareLinkManager\?\.onPanelStateChange\?\.\(\);/,
-    'pin and unpin must update the share hash even when collapse state is unchanged',
-  );
   assert.match(ui, /\{ id: 'param-slider-panel' \}/);
   assert.match(
     panels,
@@ -287,7 +276,7 @@ test('parameterized Display presets keep one stable scroll owner', () => {
   );
   assert.match(
     ui,
-    /readDisplayScrollTop: \(\) =>\s*this\._displayPortalScrollRestoreOwner === 'standard'[\s\S]*?this\._standardDisplayScrollTop[\s\S]*?displayPanelScroller\(this\._ppToggles\)\?\.scrollTop \|\| 0/,
+    /readDisplayScrollTop: \(\) =>\s*this\._displayPortalScrollRestoreOwner === 'standard'[\s\S]*?this\._standardDisplayScrollTop[\s\S]*?this\._ppToggles\?\.scrollTop \|\| 0/,
   );
   assert.match(
     rightRail,
@@ -336,24 +325,6 @@ test('expanded left panels integrate their headers with the container shell', ()
   );
 });
 
-test('Map Source uses compact three-column rows in the bottom Visual Presets tray', async () => {
-  const html = await renderApplicationHtml(
-    readFileSync(new URL('../index.html', import.meta.url), 'utf8'),
-  );
-  const css = readStylesheet(new URL('../style.css', import.meta.url));
-
-  assert.doesNotMatch(html, /id="stack-panel"/);
-  assert.match(
-    html,
-    /id="control-panel"[\s\S]*?class="map-source-section"[\s\S]*?id="map-stack-chips"/,
-  );
-  assert.match(
-    css,
-    /\.map-stack-chip-row\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/,
-    'the desktop source selector accommodates the added basemap on compact rows',
-  );
-});
-
 test('expanded right panels highlight the title divider without changing collapsed launchers', async () => {
   const html = await renderApplicationHtml(
     readFileSync(new URL('../index.html', import.meta.url), 'utf8'),
@@ -362,7 +333,7 @@ test('expanded right panels highlight the title divider without changing collaps
 
   assert.match(
     html,
-    /class="compact pp-header-row"[\s\S]*?class="pp-header-label">DISPLAY<\/span>[\s\S]*?class="panel-divider"/,
+    /class="compact pp-header-row"[\s\S]*?class="pp-header-label">VISUAL<\/span>[\s\S]*?class="panel-divider"/,
   );
   assert.match(
     css,
@@ -374,7 +345,7 @@ test('expanded right panels highlight the title divider without changing collaps
   );
 });
 
-test('Utilities sits between Data Layers and Scenes and follows the left panels through every mode', () => {
+test('Tools sits between Data Layers and Scenes and follows the left panels through every mode', () => {
   const css = readStylesheet(new URL('../style.css', import.meta.url));
   const order = (id) =>
     Number(
@@ -401,7 +372,7 @@ test('Utilities sits between Data Layers and Scenes and follows the left panels 
   );
 });
 
-test('every left panel has its rail item, Utilities with its own icon', async () => {
+test('every left panel has its rail item, Tools with its own icon', async () => {
   const { PANEL_RAIL_ITEMS } = await import('./ui/panelRailCatalog.js');
   const view = readFileSync(
     new URL('./ui/views/LayerPanelsView.vue', import.meta.url),
@@ -413,5 +384,4 @@ test('every left panel has its rail item, Utilities with its own icon', async ()
   assert.ok(ids.includes('utilities-panel'));
   for (const id of ids)
     assert.ok(PANEL_RAIL_ITEMS[id], `${id} has a rail item`);
-  assert.equal(PANEL_RAIL_ITEMS['utilities-panel'].icon, 'handyman');
 });

@@ -114,6 +114,64 @@ test('vessels in an area are nearest first and filterable by type', async () => 
   );
 });
 
+test('a count for a place name says it is over a box around the place', async () => {
+  const catalog = composeCatalog({
+    tools: coreTools,
+    services: {
+      vessels: vessels(),
+      places: {
+        resolve: async () => ({
+          name: 'Sweden',
+          point: { lat: 37.78, lon: -122.4 },
+          bounds: { west: -123, south: 37, east: -122, north: 38 },
+          types: ['country', 'political'],
+        }),
+      },
+    },
+  });
+  const all = await catalog.call('vessels_in_area', {
+    area: { place: 'Sweden' },
+  });
+  assert.equal(
+    all.summary,
+    '2 vessels in a box around Sweden, not its outline.',
+  );
+  assert.deepEqual(all.data.counted_over, {
+    kind: 'place_box',
+    place: 'Sweden',
+    bbox: [-123, 37, -122, 38],
+  });
+  const tankers = await catalog.call('vessels_in_area', {
+    area: { place: 'Sweden' },
+    type: 'tanker',
+    group_by: 'destination',
+  });
+  assert.equal(
+    tankers.summary,
+    '1 tanker vessel in a box around Sweden, not its outline; most by destination: OAKLAND (1).',
+  );
+  const radius = await catalog.call('vessels_in_area', { area: bay });
+  assert.deepEqual(radius.data.counted_over, {
+    kind: 'radius',
+    lat: 37.78,
+    lon: -122.4,
+    radius_km: 20,
+  });
+  const box = await catalog.call('vessels_in_area', {
+    area: { bbox: [-123, 37, -122, 38] },
+  });
+  assert.equal(box.summary, '2 vessels in the requested box.');
+  assert.deepEqual(box.data.counted_over, {
+    kind: 'bbox',
+    bbox: [-123, 37, -122, 38],
+  });
+  // The model reads the description before it calls the tool.
+  assert.match(
+    catalog.get('vessels_in_area').description,
+    /A place name is counted over a box around it, not its outline; say so in the answer\./,
+  );
+});
+
 test('vessels are found by exactly one identifier', async () => {
   const catalog = composeCatalog({
     tools: coreTools,
@@ -466,4 +524,90 @@ test('vessels in an area can be counted by destination with a speed summary', as
   assert.deepEqual(result.data.stats, {
     speed_mps: { count: 2, min: 6.2, median: 6.2, mean: 6.2, max: 6.2 },
   });
+});
+
+test('vessels in an area leave out buoys and beacons', async () => {
+  const withAids = {
+    ...vessels(),
+    async getSnapshot() {
+      return {
+        records: [
+          ...records,
+          vessel('993672001', 37.8, -122.42, {
+            name: 'SF APPROACH N',
+            type: 'Cardinal Mark N',
+            speedMps: 0,
+            headingDeg: 135,
+          }),
+          vessel('993672002', 37.79, -122.43, { type: '' }),
+        ],
+        source: 'AISStream',
+        observedAtMs: Date.UTC(2026, 0, 1),
+        freshness: 'current',
+      };
+    },
+  };
+  const catalog = composeCatalog({
+    tools: coreTools,
+    services: { vessels: withAids },
+  });
+  const all = await catalog.call('vessels_in_area', {
+    area: bay,
+    group_by: 'type',
+  });
+  assert.equal(all.data.total, 2);
+  assert.equal(all.summary.split(' in ')[0], '2 vessels');
+  assert.deepEqual(all.data.rows.map((row) => row.mmsi).sort(), [
+    '366999712',
+    '538001234',
+  ]);
+  assert.equal(all.data.breakdown.unknown_count, 0);
+  assert.ok(
+    !all.data.breakdown.groups.some((group) => /mark/i.test(group.value)),
+  );
+});
+
+test('vessels in an area leave out stations, SAR aircraft and distress beacons', async () => {
+  const withStations = {
+    ...vessels(),
+    async getSnapshot() {
+      return {
+        records: [
+          ...records,
+          // Datalastic files a VTS station as a type of its own.
+          vessel('366999713', 37.8, -122.42, {
+            name: 'SF VTS',
+            type: 'Manned VTS',
+            typeBroad: 'Navigation Aid',
+            speedMps: 0,
+          }),
+          // A coast station's MMSI as AISStream sends it: a number, so its
+          // leading zeros are gone.
+          vessel('3669990', 37.79, -122.43, { type: '' }),
+          vessel('PLATFORM', 37.79, -122.41, {
+            mmsi: '',
+            type: '',
+            destination: 'STEADY OBJECT',
+          }),
+          vessel('111366100', 37.8, -122.41, { type: '' }),
+          vessel('970123456', 37.8, -122.4, { type: '' }),
+          vessel('972123456', 37.8, -122.4, { type: '' }),
+          vessel('974123456', 37.8, -122.4, { type: '' }),
+        ],
+        source: 'AISStream',
+        observedAtMs: Date.UTC(2026, 0, 1),
+        freshness: 'current',
+      };
+    },
+  };
+  const catalog = composeCatalog({
+    tools: coreTools,
+    services: { vessels: withStations },
+  });
+  const all = await catalog.call('vessels_in_area', { area: bay });
+  assert.equal(all.data.total, 2);
+  assert.deepEqual(all.data.rows.map((row) => row.mmsi).sort(), [
+    '366999712',
+    '538001234',
+  ]);
 });

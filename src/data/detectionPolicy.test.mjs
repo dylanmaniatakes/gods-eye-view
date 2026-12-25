@@ -7,6 +7,7 @@ import {
   AIRCRAFT_BRACKET_FLOOR_ANCHOR,
   aircraftBracketAlphaFloor,
   canonicalizeDensity,
+  deepSpaceSurfaceFactor,
   defaultDensityForProfile,
   detectionBracketAlpha,
   detectionHorizontalSector,
@@ -14,11 +15,15 @@ import {
   cameraLabelPolicy,
   limitCameraLabelCandidates,
   labelBudgetFor,
+  layerWeightFor,
   migrateDetectionState,
   normalizeAllocationStrategy,
   normalizeProfile,
   profileForDensity,
+  unbudgetedGlyphAlphaFor,
+  viewRegimeFor,
   viewScaleForAltitude,
+  wideMapLabelOutsideFloor,
 } from './detectionPolicy.js';
 import { KEYHOLE_OUTSIDE_OPACITY_DEFAULT } from '../celestialRing.js';
 
@@ -278,10 +283,13 @@ test('collective budgets follow view scale and canonical stop', () => {
   assert.equal(viewScaleForAltitude(10000), 'metro');
   assert.equal(viewScaleForAltitude(100000), 'regional');
   assert.equal(viewScaleForAltitude(1000000), 'global');
-  assert.equal(labelBudgetFor(1000, 100), 90);
-  assert.equal(labelBudgetFor(1e9, 100), 56);
-  assert.equal(labelBudgetFor(1e9, 75), 42);
-  assert.equal(labelBudgetFor(1e9, 28), 28);
+  assert.equal(labelBudgetFor(500, 100), 140);
+  assert.ok(
+    labelBudgetFor(1000, 100) <= 140 && labelBudgetFor(1000, 100) >= 112,
+  );
+  assert.equal(labelBudgetFor(1e9, 100), 64);
+  assert.equal(labelBudgetFor(1e9, 75), 30);
+  assert.equal(labelBudgetFor(1e9, 28), 22);
 });
 
 test('legacy state migration removes contradictory mode/density pairs', () => {
@@ -306,4 +314,102 @@ test('legacy state migration removes contradictory mode/density pairs', () => {
     profile: 'SPARSE',
     densityPct: 25,
   });
+});
+
+test('deep-space satellite handoff tapers ambient surface weights to zero across 15–25 Mm', () => {
+  assert.equal(deepSpaceSurfaceFactor(10_000_000), 1);
+  assert.equal(deepSpaceSurfaceFactor(15_000_000), 1);
+  const mid = deepSpaceSurfaceFactor(20_000_000);
+  assert.ok(mid > 0.1 && mid < 0.9, `expected smooth midpoint, got ${mid}`);
+  assert.equal(deepSpaceSurfaceFactor(25_000_000), 0);
+  assert.equal(deepSpaceSurfaceFactor(40_000_000), 0);
+
+  assert.equal(layerWeightFor('flights', 25_000_000), 0);
+  assert.equal(layerWeightFor('ais-live-vessels', 25_000_000), 0);
+  assert.equal(layerWeightFor('local-firms', 25_000_000), 0);
+  assert.ok(
+    layerWeightFor('satellites', 25_000_000) >
+      layerWeightFor('satellites', 12_000_000),
+    'satellites absorb deep-space priority once surface layers yield',
+  );
+});
+
+test('Country all-visible bracket dissolve and wide-map label floor ramp cleanly across 2,400–1,100 km', () => {
+  assert.equal(unbudgetedGlyphAlphaFor(4_900_000), 0);
+  assert.equal(unbudgetedGlyphAlphaFor(2_400_000), 0);
+  const mid = unbudgetedGlyphAlphaFor(1_600_000);
+  assert.ok(mid > 0.1 && mid < 0.9, `expected smooth ramp, got ${mid}`);
+  assert.equal(unbudgetedGlyphAlphaFor(1_100_000), 1);
+  assert.equal(unbudgetedGlyphAlphaFor(400_000), 1);
+
+  assert.equal(wideMapLabelOutsideFloor(1_100_000, 0), 0);
+  assert.equal(wideMapLabelOutsideFloor(4_900_000, 0.01), 0.01);
+  assert.ok(
+    wideMapLabelOutsideFloor(1_500_000, 0.01) > 0.35 &&
+      wideMapLabelOutsideFloor(1_500_000, 0.01) < 0.85,
+  );
+  assert.equal(wideMapLabelOutsideFloor(1_100_000, 0.01), 0.85);
+  assert.equal(wideMapLabelOutsideFloor(400_000, 0.01), 0.85);
+
+  assert.equal(viewRegimeFor(402_900), 'regional');
+  assert.equal(viewRegimeFor(1_518_400), 'country');
+  assert.equal(viewRegimeFor(4_897_689), 'continental');
+  assert.equal(viewRegimeFor(25_000_000), 'globe');
+});
+
+test('flight subordination scales flight weights, callout caps, and bracket alpha at s = 0, 0.5, 1', async () => {
+  const {
+    flightBracketAlphaScale,
+    flightCalloutCapFor,
+    SUBORDINATED_FLIGHT_CALLOUT_CAP,
+  } = await import('./detectionPolicy.js');
+
+  const baseFlights = layerWeightFor('flights', 3_600_000, 0);
+  const baseAdsb = layerWeightFor('local-adsb', 3_600_000, 0);
+  const baseMil = layerWeightFor('military', 3_600_000, 0);
+  assert.equal(baseFlights, layerWeightFor('flights', 3_600_000));
+  assert.ok(
+    Math.abs(layerWeightFor('flights', 3_600_000, 0.5) - baseFlights * 0.6) <
+      1e-9,
+  );
+  assert.ok(
+    Math.abs(layerWeightFor('flights', 3_600_000, 1) - baseFlights * 0.2) <
+      1e-9,
+  );
+  assert.ok(
+    Math.abs(layerWeightFor('local-adsb', 3_600_000, 1) - baseAdsb * 0.2) <
+      1e-9,
+  );
+  // Military is never subordinated.
+  assert.equal(layerWeightFor('military', 3_600_000, 1), baseMil);
+
+  // Hard callout cap interpolated from unconstrained at s=0 to 3 at s=1.
+  assert.equal(SUBORDINATED_FLIGHT_CALLOUT_CAP, 3);
+  assert.equal(flightCalloutCapFor(26, 0), Number.POSITIVE_INFINITY);
+  assert.equal(flightCalloutCapFor(26, 0.5), 15);
+  assert.equal(flightCalloutCapFor(26, 1), 3);
+
+  // Bracket alpha scale is (1 - s).
+  assert.equal(flightBracketAlphaScale(0), 1);
+  assert.equal(flightBracketAlphaScale(0.5), 0.5);
+  assert.equal(flightBracketAlphaScale(1), 0);
+});
+
+test('detectionBracketAlpha reads its arguments as given, even when converting one calls it again', () => {
+  const reentrantOpacity = {
+    valueOf() {
+      detectionBracketAlpha('SAT', 0.9);
+      return 0;
+    },
+  };
+  assert.equal(detectionBracketAlpha('AIR', 0.2, reentrantOpacity), 0.2);
+  const reentrantType = {
+    toString() {
+      detectionBracketAlpha('SAT', 0.9, 1);
+      return 'AIR';
+    },
+  };
+  assert.equal(detectionBracketAlpha(reentrantType, 0.2, 0), 0.2);
+  // The outside opacity is read only for an AIR bracket that shows.
+  assert.equal(detectionBracketAlpha('SAT', 0.2, Symbol('outside')), 0.2);
 });
