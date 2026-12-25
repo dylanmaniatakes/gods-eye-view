@@ -9,17 +9,18 @@ import { chromeExecutablePath } from './qa-chrome.mjs';
 // Synthetic incident records only: no captured medical reports in evidence files.
 const base = process.env.QA_BASE_URL || 'http://localhost:4173';
 const profile = await mkdtemp(join(tmpdir(), 'gev-county-filters-'));
-const launch = () => puppeteer.launch({
-  userDataDir: profile,
-  headless: true,
-  executablePath: chromeExecutablePath(),
-  args: [
-    '--no-sandbox',
-    '--use-gl=angle',
-    `--use-angle=${process.env.QA_BROWSER_ANGLE || 'swiftshader'}`,
-    '--enable-webgl',
-  ],
-});
+const launch = () =>
+  puppeteer.launch({
+    userDataDir: profile,
+    headless: true,
+    executablePath: chromeExecutablePath(),
+    args: [
+      '--no-sandbox',
+      '--use-gl=angle',
+      `--use-angle=${process.env.QA_BROWSER_ANGLE || 'swiftshader'}`,
+      '--enable-webgl',
+    ],
+  });
 let browser = await launch();
 let recorder;
 try {
@@ -38,18 +39,41 @@ try {
         window.__emsPaintedText.add(String(text));
       return fillText.call(this, text, ...args);
     };
-    let empty = false, extra = false;
-    window.__emsListOnly = () => { extra = true; };
+    let empty = false,
+      extra = false;
+    window.__emsListOnly = () => {
+      extra = true;
+    };
     window.__emsEmpty = () => {
       empty = true;
     };
     window.fetch = (input, options) => {
-      if (String(input).includes('/api/county-ems/details?') && /york-pa|pike-pa/.test(String(input))) {
-        const id = new URL(String(input), location.origin).searchParams.get('incident');
-        return Promise.resolve(Response.json({ id, incidentNumber: id.startsWith('pike-pa:') ? '2611000001' : null,
-          observedAt: Date.now(), fetchedAt: Date.now(), timestampBasis: 'retrieved', assignmentOnly: true, stale: false,
-          units: [{ unit: id.startsWith('pike-pa:') ? 'PIKE01' : 'YORK01', status: 'Assigned', entered: '', enteredAt: null }],
-        }));
+      if (
+        String(input).includes('/api/county-ems/details?') &&
+        /york-pa|pike-pa/.test(String(input))
+      ) {
+        const id = new URL(String(input), location.origin).searchParams.get(
+          'incident',
+        );
+        return Promise.resolve(
+          Response.json({
+            id,
+            incidentNumber: id.startsWith('pike-pa:') ? '2611000001' : null,
+            observedAt: Date.now(),
+            fetchedAt: Date.now(),
+            timestampBasis: 'retrieved',
+            assignmentOnly: true,
+            stale: false,
+            units: [
+              {
+                unit: id.startsWith('pike-pa:') ? 'PIKE01' : 'YORK01',
+                status: 'Assigned',
+                entered: '',
+                enteredAt: null,
+              },
+            ],
+          }),
+        );
       }
       if (
         String(input).includes('/api/county-ems/details?') &&
@@ -162,120 +186,157 @@ try {
               },
               rows: empty
                 ? []
-                : extra ? [
-                  { id: 'york-pa:ems:' + 'b'.repeat(24), incidentNumber: null, countyId:'york-pa', category:'ems',type:'SYNTHETIC YORK TEST',location:'EXAMPLE ST',municipality:'TEST TWP',crossStreets:'ONE ST',nearestIntersection:'TWO ST / THREE ST',box:'01-01',dispatched:'11/3/2026 11:00 PM',timePrecision:'minute',detailUrl:'https://ycdes.org/webcad/Details.aspx?abc+/==',mapPosition:null,locationStatus:'not-published' },
-                  { id: 'pike-pa:fire:2611000001',incidentNumber:'2611000001',countyId:'pike-pa',category:'fire',type:'SYNTHETIC PIKE TEST',location:'EXAMPLE ST',municipality:'TEST TWP',dispatched:'11/3/2026 23:00:00',timeBasis:'received',reportKind:'completed',official:true,detailUrl:'https://webcad.pikepa.org/pages/public/FeedReader.asp',mapPosition:null,locationStatus:'not-published' },
-                ] : [
-                    {
-                      id: 'ems:F26000001',
-                      incidentNumber: 'F26000001',
-                      detailUrl:
-                        'https://webcad.chesco.org/WebCad/livecadcomments-ems.asp?eid=123&incidentno=F26000001',
-                      type: 'SYNTHETIC EMS TEST',
-                      location: 'EXAMPLE RD & TEST ST',
-                      municipality: 'West Chester Borough',
-                      dispatched: '11-03-2026 10:00:00',
-                      station: '01',
-                      category: 'ems',
-                      mapPosition: {
-                        lat: 39.96,
-                        lon: -75.605,
-                        kind: 'intersection',
-                        approximate: true,
-                      },
-                    },
-                  ]
-                    .flatMap((row) =>
-                      ['ems', 'fire', 'traffic'].map((category, i) => ({
-                        ...row,
-                        category,
-                        id: i ? `${category}:test` : row.id,
-                        detailUrl: i ? null : row.detailUrl,
-                        type: `SYNTHETIC ${category.toUpperCase()} TEST`,
-                        mapPosition: {
-                          ...row.mapPosition,
-                          lon: row.mapPosition.lon + i * 0.002,
-                        },
-                      })),
-                    )
-                    .concat([
+                : extra
+                  ? [
                       {
-                        id: 'montgomery-pa:ems:E2600001',
-                        incidentNumber: 'E2600001',
-                        category: 'ems',
-                        countyId: 'montgomery-pa',
-                        county: 'Montgomery County, PA',
-                        type: 'SYNTHETIC MONTGOMERY EMS TEST',
-                        location: 'EXAMPLE AVE & TEST RD',
-                        municipality: 'Example Township',
-                        station: '701',
-                        dispatched: '2026-11-03 @ 10:00:00',
-                        detailUrl:
-                          'https://webapp07.montcopa.org/eoc/cadinfo/livecad-incidents.asp?incident=E2600001',
-                        mapPosition: {
-                          lat: 39.961,
-                          lon: -75.606,
-                          kind: 'county-published',
-                          approximate: true,
-                        },
-                      },
-                      {
-                        id: 'lancaster-pa:ems:' + 'a'.repeat(24),
+                        id: 'york-pa:ems:' + 'b'.repeat(24),
                         incidentNumber: null,
+                        countyId: 'york-pa',
                         category: 'ems',
-                        countyId: 'lancaster-pa',
-                        type: 'SYNTHETIC LANCASTER TEST',
-                        location: 'EXAMPLE RD & TEST ST',
-                        municipality: 'Example Township',
-                        station: '01',
-                        dispatched: 'Tue, Nov 3, 2026 10:00',
-                        detailUrl: 'https://www.lcwc911.us/live-incident-list',
-                        mapPosition: {
-                          lat: 39.962,
-                          lon: -75.6065,
-                          kind: 'county-published',
-                          approximate: true,
-                        },
+                        type: 'SYNTHETIC YORK TEST',
+                        location: 'EXAMPLE ST',
+                        municipality: 'TEST TWP',
+                        crossStreets: 'ONE ST',
+                        nearestIntersection: 'TWO ST / THREE ST',
+                        box: '01-01',
+                        dispatched: '11/3/2026 11:00 PM',
+                        timePrecision: 'minute',
+                        detailUrl:
+                          'https://ycdes.org/webcad/Details.aspx?abc+/==',
+                        mapPosition: null,
+                        locationStatus: 'not-published',
                       },
                       {
-                        id: 'delaware-pa:fire:F26000011',
-                        incidentNumber: 'F26000011',
+                        id: 'pike-pa:fire:2611000001',
+                        incidentNumber: '2611000001',
+                        countyId: 'pike-pa',
                         category: 'fire',
-                        countyId: 'delaware-pa',
-                        reportKind: 'dispatch',
-                        official: false,
+                        type: 'SYNTHETIC PIKE TEST',
+                        location: 'EXAMPLE ST',
+                        municipality: 'TEST TWP',
+                        dispatched: '11/3/2026 23:00:00',
                         timeBasis: 'received',
-                        sourceName: 'Delco Dispatch',
-                        type: 'SYNTHETIC DELCO PAGE',
-                        receivedAt: Date.now() - 60000,
-                        dispatched: new Date(Date.now() - 60000).toLocaleString(
-                          'en-US',
-                          { timeZone: 'America/New_York' },
-                        ),
-                        location: 'EXAMPLE RD',
-                        municipality: 'Example Township',
-                        station: 'SYNTHETIC STATION',
-                        detailUrl: 'https://delcodispat.ch/d/pa/delco',
-                        mapPosition: {
-                          lat: 39.963,
-                          lon: -75.607,
-                          kind: 'community-published',
-                          approximate: true,
-                        },
+                        reportKind: 'completed',
+                        official: true,
+                        detailUrl:
+                          'https://webcad.pikepa.org/pages/public/FeedReader.asp',
+                        mapPosition: null,
+                        locationStatus: 'not-published',
                       },
+                    ]
+                  : [
                       {
-                        id: 'ems:unresolved',
-                        incidentNumber: 'F26000009',
+                        id: 'ems:F26000001',
+                        incidentNumber: 'F26000001',
+                        detailUrl:
+                          'https://webcad.chesco.org/WebCad/livecadcomments-ems.asp?eid=123&incidentno=F26000001',
+                        type: 'SYNTHETIC EMS TEST',
+                        location: 'EXAMPLE RD & TEST ST',
+                        municipality: 'West Chester Borough',
                         dispatched: '11-03-2026 10:00:00',
                         station: '01',
                         category: 'ems',
-                        type: 'SYNTHETIC UNRESOLVED TEST',
-                        location: 'EXAMPLE RD &',
-                        municipality: 'West Chester Borough',
-                        locationStatus: 'unmatched',
-                        mapPosition: null,
+                        mapPosition: {
+                          lat: 39.96,
+                          lon: -75.605,
+                          kind: 'intersection',
+                          approximate: true,
+                        },
                       },
-                    ]),
+                    ]
+                      .flatMap((row) =>
+                        ['ems', 'fire', 'traffic'].map((category, i) => ({
+                          ...row,
+                          category,
+                          id: i ? `${category}:test` : row.id,
+                          detailUrl: i ? null : row.detailUrl,
+                          type: `SYNTHETIC ${category.toUpperCase()} TEST`,
+                          mapPosition: {
+                            ...row.mapPosition,
+                            lon: row.mapPosition.lon + i * 0.002,
+                          },
+                        })),
+                      )
+                      .concat([
+                        {
+                          id: 'montgomery-pa:ems:E2600001',
+                          incidentNumber: 'E2600001',
+                          category: 'ems',
+                          countyId: 'montgomery-pa',
+                          county: 'Montgomery County, PA',
+                          type: 'SYNTHETIC MONTGOMERY EMS TEST',
+                          location: 'EXAMPLE AVE & TEST RD',
+                          municipality: 'Example Township',
+                          station: '701',
+                          dispatched: '2026-11-03 @ 10:00:00',
+                          detailUrl:
+                            'https://webapp07.montcopa.org/eoc/cadinfo/livecad-incidents.asp?incident=E2600001',
+                          mapPosition: {
+                            lat: 39.961,
+                            lon: -75.606,
+                            kind: 'county-published',
+                            approximate: true,
+                          },
+                        },
+                        {
+                          id: 'lancaster-pa:ems:' + 'a'.repeat(24),
+                          incidentNumber: null,
+                          category: 'ems',
+                          countyId: 'lancaster-pa',
+                          type: 'SYNTHETIC LANCASTER TEST',
+                          location: 'EXAMPLE RD & TEST ST',
+                          municipality: 'Example Township',
+                          station: '01',
+                          dispatched: 'Tue, Nov 3, 2026 10:00',
+                          detailUrl:
+                            'https://www.lcwc911.us/live-incident-list',
+                          mapPosition: {
+                            lat: 39.962,
+                            lon: -75.6065,
+                            kind: 'county-published',
+                            approximate: true,
+                          },
+                        },
+                        {
+                          id: 'delaware-pa:fire:F26000011',
+                          incidentNumber: 'F26000011',
+                          category: 'fire',
+                          countyId: 'delaware-pa',
+                          reportKind: 'dispatch',
+                          official: false,
+                          timeBasis: 'received',
+                          sourceName: 'Delco Dispatch',
+                          type: 'SYNTHETIC DELCO PAGE',
+                          receivedAt: Date.now() - 60000,
+                          dispatched: new Date(
+                            Date.now() - 60000,
+                          ).toLocaleString('en-US', {
+                            timeZone: 'America/New_York',
+                          }),
+                          location: 'EXAMPLE RD',
+                          municipality: 'Example Township',
+                          station: 'SYNTHETIC STATION',
+                          detailUrl: 'https://delcodispat.ch/d/pa/delco',
+                          mapPosition: {
+                            lat: 39.963,
+                            lon: -75.607,
+                            kind: 'community-published',
+                            approximate: true,
+                          },
+                        },
+                        {
+                          id: 'ems:unresolved',
+                          incidentNumber: 'F26000009',
+                          dispatched: '11-03-2026 10:00:00',
+                          station: '01',
+                          category: 'ems',
+                          type: 'SYNTHETIC UNRESOLVED TEST',
+                          location: 'EXAMPLE RD &',
+                          municipality: 'West Chester Borough',
+                          locationStatus: 'unmatched',
+                          mapPosition: null,
+                        },
+                      ]),
             }),
             { headers: { 'Content-Type': 'application/json' } },
           ),
@@ -385,19 +446,59 @@ try {
     layerChip('ems'),
   );
   await page.waitForSelector(incidentSelector, { visible: true });
-  assert.equal(await page.$$eval('[data-layer-id="chester-county-ems"] [data-chip-id^="county:"]', nodes => nodes.length), 0);
-  assert.equal(await page.$$eval('[data-county-filter]', nodes => nodes.length), 9);
-  assert.equal(await page.$eval('[data-county-filter="pike-pa"]', input => input.checked), false);
-  assert.match(await page.$eval('.county-coverage', node => node.textContent), /Completed reports only/);
+  assert.equal(
+    await page.$$eval(
+      '[data-layer-id="chester-county-ems"] [data-chip-id^="county:"]',
+      (nodes) => nodes.length,
+    ),
+    0,
+  );
+  assert.equal(
+    await page.$$eval('[data-county-filter]', (nodes) => nodes.length),
+    9,
+  );
+  assert.equal(
+    await page.$eval(
+      '[data-county-filter="pike-pa"]',
+      (input) => input.checked,
+    ),
+    false,
+  );
+  assert.match(
+    await page.$eval('.county-coverage', (node) => node.textContent),
+    /Completed reports only/,
+  );
   for (const county of ['montgomery-pa', 'lancaster-pa', 'delaware-pa']) {
     await page.locator('[data-county-filter="' + county + '"]').click();
-    await page.waitForFunction(id => !document.querySelector('[data-county-filter="' + id + '"]').checked, {}, county);
-    assert.equal(await page.$$eval('#chester-county-panel button[data-list-item-id]', rows => rows.length), 6);
+    await page.waitForFunction(
+      (id) =>
+        !document.querySelector('[data-county-filter="' + id + '"]').checked,
+      {},
+      county,
+    );
+    assert.equal(
+      await page.$$eval(
+        '#chester-county-panel button[data-list-item-id]',
+        (rows) => rows.length,
+      ),
+      6,
+    );
     await page.locator('[data-county-filter="' + county + '"]').click();
-    await page.waitForFunction(id => document.querySelector('[data-county-filter="' + id + '"]').checked, {}, county);
+    await page.waitForFunction(
+      (id) =>
+        document.querySelector('[data-county-filter="' + id + '"]').checked,
+      {},
+      county,
+    );
   }
   await page.locator('.county-source-details summary').click();
-  assert.equal(await page.$$eval('[data-county-action^="source:"]', buttons => buttons.length), 0);
+  assert.equal(
+    await page.$$eval(
+      '[data-county-action^="source:"]',
+      (buttons) => buttons.length,
+    ),
+    0,
+  );
   await page.locator('.county-source-details summary').click();
   // Toggle each category through the app; both map and list must follow.
   const visibleCounts = () =>
@@ -594,48 +695,145 @@ try {
   await page.screenshot({ path: 'qa-shots/chester-county-ems/selected.png' });
   if (recorder) await new Promise((resolve) => setTimeout(resolve, 6000));
   // Sources without coordinates still expose their public units in the app.
-  await page.evaluate(async () => { window.__emsListOnly(); await window.__godsEyeView.dataManager.layers.get('chester-county-ems').module.update(); });
-  assert.equal(await page.$$eval('#chester-county-panel button[data-list-item-id]', rows => rows.length), 1);
-  await page.locator('#chester-county-panel button[data-list-item-id^="york-pa:"]').click();
-  await page.waitForFunction(() => document.querySelector('.county-selection')?.textContent.includes('YORK01'));
-  assert.match(await page.$eval('.county-selection', node => node.textContent), /No published map location/);
-  assert.match(await page.$eval('.county-selection', node => node.textContent), /Nearest intersection: TWO ST/);
+  await page.evaluate(async () => {
+    window.__emsListOnly();
+    await window.__godsEyeView.dataManager.layers
+      .get('chester-county-ems')
+      .module.update();
+  });
+  assert.equal(
+    await page.$$eval(
+      '#chester-county-panel button[data-list-item-id]',
+      (rows) => rows.length,
+    ),
+    1,
+  );
+  await page
+    .locator('#chester-county-panel button[data-list-item-id^="york-pa:"]')
+    .click();
+  await page.waitForFunction(() =>
+    document.querySelector('.county-selection')?.textContent.includes('YORK01'),
+  );
+  assert.match(
+    await page.$eval('.county-selection', (node) => node.textContent),
+    /No published map location/,
+  );
+  assert.match(
+    await page.$eval('.county-selection', (node) => node.textContent),
+    /Nearest intersection: TWO ST/,
+  );
   await page.locator('[data-county-filter="pike-pa"]').click();
-  await page.waitForFunction(() => document.querySelectorAll('#chester-county-panel button[data-list-item-id]').length === 2);
-  await page.locator('#chester-county-panel button[data-list-item-id^="pike-pa:"]').click();
-  await page.waitForFunction(() => document.querySelector('.county-selection')?.textContent.includes('PIKE01'));
-  assert.match(await page.$eval('.county-selection', node => node.textContent), /Completed report; not an active incident/);
-  assert.equal(await page.$$eval('[data-county-action^="source:"]', buttons => buttons.length), 0);
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(
+        '#chester-county-panel button[data-list-item-id]',
+      ).length === 2,
+  );
+  await page
+    .locator('#chester-county-panel button[data-list-item-id^="pike-pa:"]')
+    .click();
+  await page.waitForFunction(() =>
+    document.querySelector('.county-selection')?.textContent.includes('PIKE01'),
+  );
+  assert.match(
+    await page.$eval('.county-selection', (node) => node.textContent),
+    /Completed report; not an active incident/,
+  );
+  assert.equal(
+    await page.$$eval(
+      '[data-county-action^="source:"]',
+      (buttons) => buttons.length,
+    ),
+    0,
+  );
   // Real localStorage must survive a new document and a completely new browser process.
   const mixed = { categories: ['ems'], counties: ['montgomery-pa', 'pike-pa'] };
-  await page.evaluate(async params => {
-    await window.__godsEyeView.dataManager.setLayerParams('chester-county-ems', params, { origin: 'user' });
+  await page.evaluate(async (params) => {
+    await window.__godsEyeView.dataManager.setLayerParams(
+      'chester-county-ems',
+      params,
+      { origin: 'user' },
+    );
   }, mixed);
-  const waitForFilters = expected => page.waitForFunction(expected => {
-    const app = window.__godsEyeView;
-    const params = app?.dataManager?.layers.get('chester-county-ems')?.module?.getParams?.();
-    return app?.dataManager?.isEnabled('chester-county-ems') && JSON.stringify(params) === JSON.stringify(expected);
-  }, {timeout:60000}, expected);
+  const waitForFilters = (expected) =>
+    page.waitForFunction(
+      (expected) => {
+        const app = window.__godsEyeView;
+        const params = app?.dataManager?.layers
+          .get('chester-county-ems')
+          ?.module?.getParams?.();
+        return (
+          app?.dataManager?.isEnabled('chester-county-ems') &&
+          JSON.stringify(params) === JSON.stringify(expected)
+        );
+      },
+      { timeout: 60000 },
+      expected,
+    );
   await page.goto('about:blank');
-  await page.goto(base + '/?welcome=0', {waitUntil:'domcontentloaded',timeout:60000});
-  await waitForFilters(mixed);
-  assert.deepEqual(await page.$$eval('[data-county-filter]:checked', inputs => inputs.map(input => input.dataset.countyFilter)), mixed.counties);
-  assert.equal(await page.$eval(layerChip('ems'), button => button.getAttribute('aria-pressed')), 'true');
-  assert.equal(await page.$eval(layerChip('fire'), button => button.getAttribute('aria-pressed')), 'false');
-  await page.evaluate(async () => {
-    await window.__godsEyeView.dataManager.setLayerParams('chester-county-ems', {categories:[],counties:[]}, {origin:'user'});
+  await page.goto(base + '/?welcome=0', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
   });
-  await recorder?.stop(); recorder = null;
+  await waitForFilters(mixed);
+  assert.deepEqual(
+    await page.$$eval('[data-county-filter]:checked', (inputs) =>
+      inputs.map((input) => input.dataset.countyFilter),
+    ),
+    mixed.counties,
+  );
+  assert.equal(
+    await page.$eval(layerChip('ems'), (button) =>
+      button.getAttribute('aria-pressed'),
+    ),
+    'true',
+  );
+  assert.equal(
+    await page.$eval(layerChip('fire'), (button) =>
+      button.getAttribute('aria-pressed'),
+    ),
+    'false',
+  );
+  await page.evaluate(async () => {
+    await window.__godsEyeView.dataManager.setLayerParams(
+      'chester-county-ems',
+      { categories: [], counties: [] },
+      { origin: 'user' },
+    );
+  });
+  await recorder?.stop();
+  recorder = null;
   await browser.close();
   browser = await launch();
   page = await browser.newPage();
-  await page.setViewport({width:1440,height:1000});
+  await page.setViewport({ width: 1440, height: 1000 });
   await page.evaluateOnNewDocument(installFixtures);
-  await page.goto(base + '/?welcome=0', {waitUntil:'domcontentloaded',timeout:60000});
-  await waitForFilters({categories:[],counties:[]});
-  assert.equal(await page.$$eval('[data-county-filter]:checked', inputs => inputs.length), 0);
-  assert.equal(await page.$$eval('[data-county-category][aria-pressed="true"]', buttons => buttons.length), 0);
-  assert.equal(await page.$$eval('#chester-county-panel button[data-list-item-id]', rows => rows.length), 0);
+  await page.goto(base + '/?welcome=0', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
+  });
+  await waitForFilters({ categories: [], counties: [] });
+  assert.equal(
+    await page.$$eval(
+      '[data-county-filter]:checked',
+      (inputs) => inputs.length,
+    ),
+    0,
+  );
+  assert.equal(
+    await page.$$eval(
+      '[data-county-category][aria-pressed="true"]',
+      (buttons) => buttons.length,
+    ),
+    0,
+  );
+  assert.equal(
+    await page.$$eval(
+      '#chester-county-panel button[data-list-item-id]',
+      (rows) => rows.length,
+    ),
+    0,
+  );
   const cleared = await page.evaluate(async () => {
     const manager = window.__godsEyeView.dataManager;
     const layer = manager.layers.get('chester-county-ems').module;
@@ -672,5 +870,5 @@ try {
 } finally {
   await recorder?.stop();
   await browser.close();
-  await rm(profile, {recursive:true,force:true});
+  await rm(profile, { recursive: true, force: true });
 }

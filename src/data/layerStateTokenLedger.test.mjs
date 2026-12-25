@@ -411,7 +411,9 @@ test('an isolated valid two-character fixture round-trips an l field beyond the 
     const codec = await import(pathToFileURL(fixtureModule));
     assert.equal(codec.validateLayerStateRegistry(), true);
     assert.equal(
-      nextLayerStateToken(parseLayerStateTokenReservations(currentReservationRows)),
+      nextLayerStateToken(
+        parseLayerStateTokenReservations(currentReservationRows),
+      ),
       '08',
     );
     assert.equal(

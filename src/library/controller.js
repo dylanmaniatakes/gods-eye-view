@@ -178,7 +178,8 @@ export function createDataLibrary({
   );
   const unsubscribeManager = dataManager.subscribe?.((change) => {
     if (change?.type !== 'visibility') return;
-    const id = libraryEntryIdOf(change.layerId) ?? providerByLayerId.get(change.layerId);
+    const id =
+      libraryEntryIdOf(change.layerId) ?? providerByLayerId.get(change.layerId);
     if (!id || !selection.added.includes(id)) return;
     // Like core layer state: only explicit choices are remembered, never a
     // Context session's temporary changes or a restore.

@@ -2,7 +2,10 @@ import { layerFeedState } from '../../data/feedState.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChesterCountyEmsLayer } from './index.js';
-import { createCountyFilterPreferences, COUNTY_FILTER_STORAGE_KEY } from './filterPreferences.js';
+import {
+  createCountyFilterPreferences,
+  COUNTY_FILTER_STORAGE_KEY,
+} from './filterPreferences.js';
 
 function setup(source, options = {}) {
   const entries = new Map();
@@ -53,37 +56,96 @@ const snapshot = (rows) => ({
 });
 test('explicit filters survive layer recreation; transient changes and incident selection never overwrite saved choices', async () => {
   const saved = new Map();
-  const storage = () => ({getItem:(key)=>saved.get(key),setItem:(key,value)=>saved.set(key,value)});
-  const boot = () => setup({getSnapshot:async()=>snapshot([row])}, {filterPreferences:createCountyFilterPreferences({storage})}).layer;
+  const storage = () => ({
+    getItem: (key) => saved.get(key),
+    setItem: (key, value) => saved.set(key, value),
+  });
+  const boot = () =>
+    setup(
+      { getSnapshot: async () => snapshot([row]) },
+      { filterPreferences: createCountyFilterPreferences({ storage }) },
+    ).layer;
   let layer = boot();
-  layer.setParams({categories:['ems'],counties:['montgomery-pa']},{origin:'user'});
-  layer.setParams({categories:['fire']},{origin:'scene'});
-  layer.setParams({counties:['chester-pa']},{origin:'user'});
+  layer.setParams(
+    { categories: ['ems'], counties: ['montgomery-pa'] },
+    { origin: 'user' },
+  );
+  layer.setParams({ categories: ['fire'] }, { origin: 'scene' });
+  layer.setParams({ counties: ['chester-pa'] }, { origin: 'user' });
   const beforeSelection = saved.get(COUNTY_FILTER_STORAGE_KEY);
-  await layer.update(); layer.setParams({selectedIncident:row.id},{origin:'user'});
-  assert.equal(saved.get(COUNTY_FILTER_STORAGE_KEY),beforeSelection);
-  layer.disable(); layer.destroy();
+  await layer.update();
+  layer.setParams({ selectedIncident: row.id }, { origin: 'user' });
+  assert.equal(saved.get(COUNTY_FILTER_STORAGE_KEY), beforeSelection);
+  layer.disable();
+  layer.destroy();
   layer = boot();
-  assert.deepEqual(layer.getParams(),{categories:['ems'],counties:['chester-pa']});
-  assert.equal(layer.getIncidentPanelState().list.items.some(item=>item.active),false);
-  layer.setParams({categories:[],counties:[]},{origin:'tool'}); layer.destroy();
-  layer = boot(); assert.deepEqual(layer.getParams(),{categories:[],counties:[]});layer.destroy();
+  assert.deepEqual(layer.getParams(), {
+    categories: ['ems'],
+    counties: ['chester-pa'],
+  });
+  assert.equal(
+    layer.getIncidentPanelState().list.items.some((item) => item.active),
+    false,
+  );
+  layer.setParams({ categories: [], counties: [] }, { origin: 'tool' });
+  layer.destroy();
+  layer = boot();
+  assert.deepEqual(layer.getParams(), { categories: [], counties: [] });
+  layer.destroy();
 });
 test('Pike starts unchecked and list-only public details remain accessible without a map target', async () => {
-  const pike = { ...row, id:'pike-pa:fire:2611000001', incidentNumber:'2611000001', countyId:'pike-pa',category:'fire',mapPosition:null,locationStatus:'not-published',reportKind:'completed',timeBasis:'received',detailUrl:'https://webcad.pikepa.org/pages/public/FeedReader.asp' };
-  const {layer,entities,entries} = setup({getSnapshot:async()=>snapshot([pike]),getIncidentDetails:async()=>({id:pike.id,incidentNumber:pike.incidentNumber,observedAt:Date.now(),assignmentOnly:true,units:[{unit:'TEST01',status:'Assigned',entered:'',enteredAt:null}]})});
+  const pike = {
+    ...row,
+    id: 'pike-pa:fire:2611000001',
+    incidentNumber: '2611000001',
+    countyId: 'pike-pa',
+    category: 'fire',
+    mapPosition: null,
+    locationStatus: 'not-published',
+    reportKind: 'completed',
+    timeBasis: 'received',
+    detailUrl: 'https://webcad.pikepa.org/pages/public/FeedReader.asp',
+  };
+  const { layer, entities, entries } = setup({
+    getSnapshot: async () => snapshot([pike]),
+    getIncidentDetails: async () => ({
+      id: pike.id,
+      incidentNumber: pike.incidentNumber,
+      observedAt: Date.now(),
+      assignmentOnly: true,
+      units: [
+        { unit: 'TEST01', status: 'Assigned', entered: '', enteredAt: null },
+      ],
+    }),
+  });
   await layer.update();
-  assert.equal(layer.getIncidentPanelState().counties.length,9);
-  assert.equal(layer.getIncidentPanelState().counties.find(c=>c.id==='pike-pa').active,false);
-  assert.deepEqual(layer.getRowControls().chips.map(c=>c.id),['fire','ems','traffic']);
-  assert.equal(layer.getIncidentPanelState().list.items.length,0);
-  layer.setParams({counties:['pike-pa'],selectedIncident:pike.id});await settle();
-  assert.equal(entities.values.length,0); assert.equal(entries.has('chester-county-ems-selected'),false);
-  const selection=layer.getIncidentPanelState().selection;
-  assert.match(selection.lines.join(' '),/Completed report; not an active incident/);
-  assert.match(selection.lines.join(' '),/TEST01 · Assigned/);
-  assert.equal(layer.getIncidentPanelState().chips.some(c=>c.id.startsWith('source:')),false);
-  layer.setParams({categories:[]});assert.equal(layer.getIncidentPanelState().selection,null);
+  assert.equal(layer.getIncidentPanelState().counties.length, 9);
+  assert.equal(
+    layer.getIncidentPanelState().counties.find((c) => c.id === 'pike-pa')
+      .active,
+    false,
+  );
+  assert.deepEqual(
+    layer.getRowControls().chips.map((c) => c.id),
+    ['fire', 'ems', 'traffic'],
+  );
+  assert.equal(layer.getIncidentPanelState().list.items.length, 0);
+  layer.setParams({ counties: ['pike-pa'], selectedIncident: pike.id });
+  await settle();
+  assert.equal(entities.values.length, 0);
+  assert.equal(entries.has('chester-county-ems-selected'), false);
+  const selection = layer.getIncidentPanelState().selection;
+  assert.match(
+    selection.lines.join(' '),
+    /Completed report; not an active incident/,
+  );
+  assert.match(selection.lines.join(' '), /TEST01 · Assigned/);
+  assert.equal(
+    layer.getIncidentPanelState().chips.some((c) => c.id.startsWith('source:')),
+    false,
+  );
+  layer.setParams({ categories: [] });
+  assert.equal(layer.getIncidentPanelState().selection, null);
   layer.destroy();
 });
 test('renders individual street markers, selects card, removes expired incidents and tears down', async () => {

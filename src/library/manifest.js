@@ -18,7 +18,12 @@ import {
 } from '../data/libraryLayerIds.js';
 
 /** The four entry kinds this build renders. */
-export const LIBRARY_KINDS = Object.freeze(['dataset', 'tiles', 'provider', 'pack']);
+export const LIBRARY_KINDS = Object.freeze([
+  'dataset',
+  'tiles',
+  'provider',
+  'pack',
+]);
 
 /** Vector formats a `dataset` entry may declare, normalized to GeoJSON. */
 export const DATASET_FORMATS = Object.freeze([
@@ -648,13 +653,8 @@ export function validateLibraryManifest(raw) {
     errors.push(`kind must be one of ${LIBRARY_KINDS.join(', ')}`);
   if (raw.kind === 'provider') {
     const layer = raw.layer;
-    if (
-      !isObject(layer) ||
-      !PROVIDER_LAYER_IDS.includes(layer.id)
-    )
-      errors.push(
-        `layer.id must be one of ${PROVIDER_LAYER_IDS.join(', ')}`,
-      );
+    if (!isObject(layer) || !PROVIDER_LAYER_IDS.includes(layer.id))
+      errors.push(`layer.id must be one of ${PROVIDER_LAYER_IDS.join(', ')}`);
   } else if (raw.layer !== undefined)
     errors.push('layer applies to providers only');
   if (!LIBRARY_FAMILIES.includes(raw.family))

@@ -5,17 +5,75 @@ import { createLocalMcpServer } from '../../../server/mcp/server.js';
 
 const observedAt = Date.now();
 test('expanded county tools preserve completed, reported and unknown-active semantics', async () => {
-  const pike = { id: 'pike-pa:fire:2611000001', countyId: 'pike-pa', incidentNumber: '2611000001', category: 'fire', type: 'TEST', reportKind: 'completed', official: true, timeBasis: 'received', receivedAt: observedAt, dispatchedAt: null, dispatched: '11/3/2026 23:00:00', mapPosition: null, locationStatus: 'not-published' };
-  const dauphin = { ...pike, id: 'dauphin-pa:fire:'+'a'.repeat(24), countyId: 'dauphin-pa', incidentNumber: null, reportKind: undefined, timeBasis: 'reported', receivedAt: undefined, reportedAt: observedAt, crossStreets: 'ONE ST / TWO ST' };
-  const lebanon = { ...pike, id: 'lebanon-pa:fire:'+'b'.repeat(24), countyId: 'lebanon-pa', incidentNumber: null, reportKind: 'dispatch', official: false, timezoneAssumed: true };
-  const tools = composeCatalog({ tools: coreTools, services: { countyIncidents: { getSnapshot: async () => ({ rows: [pike,dauphin,lebanon], observedAt, fetchedAt: observedAt, stale: false, countyFeeds: [] }) } } });
-  const completed = (await tools.call('get_county_incidents',{county:'pike-pa'})).data.rows[0];
-  assert.equal(completed.active_status,'completed'); assert.equal(completed.report_kind,'completed-report');
-  assert.equal(completed.source_official,true); assert.equal(completed.dispatched_at,null); assert.equal(completed.dispatch_time_local,null);
-  const reported = (await tools.call('get_county_incidents',{county:'dauphin-pa'})).data.rows[0];
-  assert.ok(reported.reported_at); assert.equal(reported.dispatched_at,null); assert.equal(reported.cross_streets,'ONE ST / TWO ST');
-  const recent = (await tools.call('get_county_incidents',{county:'lebanon-pa'})).data.rows[0];
-  assert.equal(recent.active_status,'unknown'); assert.equal(recent.source_official,false); assert.equal(recent.incident_number,null);
+  const pike = {
+    id: 'pike-pa:fire:2611000001',
+    countyId: 'pike-pa',
+    incidentNumber: '2611000001',
+    category: 'fire',
+    type: 'TEST',
+    reportKind: 'completed',
+    official: true,
+    timeBasis: 'received',
+    receivedAt: observedAt,
+    dispatchedAt: null,
+    dispatched: '11/3/2026 23:00:00',
+    mapPosition: null,
+    locationStatus: 'not-published',
+  };
+  const dauphin = {
+    ...pike,
+    id: 'dauphin-pa:fire:' + 'a'.repeat(24),
+    countyId: 'dauphin-pa',
+    incidentNumber: null,
+    reportKind: undefined,
+    timeBasis: 'reported',
+    receivedAt: undefined,
+    reportedAt: observedAt,
+    crossStreets: 'ONE ST / TWO ST',
+  };
+  const lebanon = {
+    ...pike,
+    id: 'lebanon-pa:fire:' + 'b'.repeat(24),
+    countyId: 'lebanon-pa',
+    incidentNumber: null,
+    reportKind: 'dispatch',
+    official: false,
+    timezoneAssumed: true,
+  };
+  const tools = composeCatalog({
+    tools: coreTools,
+    services: {
+      countyIncidents: {
+        getSnapshot: async () => ({
+          rows: [pike, dauphin, lebanon],
+          observedAt,
+          fetchedAt: observedAt,
+          stale: false,
+          countyFeeds: [],
+        }),
+      },
+    },
+  });
+  const completed = (
+    await tools.call('get_county_incidents', { county: 'pike-pa' })
+  ).data.rows[0];
+  assert.equal(completed.active_status, 'completed');
+  assert.equal(completed.report_kind, 'completed-report');
+  assert.equal(completed.source_official, true);
+  assert.equal(completed.dispatched_at, null);
+  assert.equal(completed.dispatch_time_local, null);
+  const reported = (
+    await tools.call('get_county_incidents', { county: 'dauphin-pa' })
+  ).data.rows[0];
+  assert.ok(reported.reported_at);
+  assert.equal(reported.dispatched_at, null);
+  assert.equal(reported.cross_streets, 'ONE ST / TWO ST');
+  const recent = (
+    await tools.call('get_county_incidents', { county: 'lebanon-pa' })
+  ).data.rows[0];
+  assert.equal(recent.active_status, 'unknown');
+  assert.equal(recent.source_official, false);
+  assert.equal(recent.incident_number, null);
 });
 const mapped = {
   id: 'ems:F26000001',

@@ -502,7 +502,10 @@ test('entries this instance cannot serve still show as added and can be removed'
   assert.equal(row.added, true);
   assert.equal(library.summary().added, 1);
   assert.equal(await library.remove('night-lights'), true);
-  assert.deepEqual(JSON.parse(storage.store.get(LIBRARY_STORAGE_KEY)).added, []);
+  assert.deepEqual(
+    JSON.parse(storage.store.get(LIBRARY_STORAGE_KEY)).added,
+    [],
+  );
   library.destroy();
 });
 
@@ -530,10 +533,9 @@ test('a layer that fails to tear down stays in the library', async (t) => {
     assert.equal(await library.remove('night-lights'), false);
     assert.equal(await library.reset(), 0);
     assert.equal(manager.layers.has('lib-night-lights'), true);
-    assert.deepEqual(
-      JSON.parse(storage.store.get(LIBRARY_STORAGE_KEY)).added,
-      ['night-lights'],
-    );
+    assert.deepEqual(JSON.parse(storage.store.get(LIBRARY_STORAGE_KEY)).added, [
+      'night-lights',
+    ]);
     assert.equal(
       library.list().find((row) => row.entry.id === 'night-lights').added,
       true,
