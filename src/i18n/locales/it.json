@@ -5874,5 +5874,6 @@
   "Propagation source unavailable": "Fonte di propagazione non disponibile",
   "PSK Reporter disconnected; showing available WSPR / recent reports": "PSK Reporter disconnesso; vengono mostrati i rapporti WSPR e recenti disponibili",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "I rapporti di ricezione sono campioni, non copertura garantita. Nessun rapporto non significa banda chiusa.",
-  "VHF Propagation (2 m)": "Propagazione VHF (2 m)"
+  "VHF Propagation (2 m)": "Propagazione VHF (2 m)",
+  "PROVIDERS": "PROVIDER"
 }

@@ -210,7 +210,7 @@ export function createAlprTileSource({
       // Canadian locations from loading, but a failed read is never a zero.
       if (failures.length && !records.size) throw failures[0];
       partial ||= failures.length > 0;
-      const list = [...records.values()];
+      let list = [...records.values()];
       const truncated = list.length > SOURCE_RECORD_LIMIT;
       // Keep the cameras nearest the view centre when a dense metro overflows.
       if (truncated) list = nearestToCentre(list, box, SOURCE_RECORD_LIMIT);

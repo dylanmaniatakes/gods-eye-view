@@ -5688,5 +5688,6 @@
   "Propagation source unavailable": "Ausbreitungsdatenquelle nicht verfügbar",
   "PSK Reporter disconnected; showing available WSPR / recent reports": "PSK Reporter getrennt; verfügbare WSPR- und aktuelle Meldungen werden angezeigt",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "Empfangsmeldungen sind Stichproben, keine garantierte Abdeckung. Keine Meldungen bedeuten kein geschlossenes Band.",
-  "VHF Propagation (2 m)": "UKW-Ausbreitung (2 m)"
+  "VHF Propagation (2 m)": "UKW-Ausbreitung (2 m)",
+  "PROVIDERS": "ANBIETER"
 }

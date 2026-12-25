@@ -6060,5 +6060,6 @@
   "Propagation source unavailable": "Джерело даних про поширення недоступне",
   "PSK Reporter disconnected; showing available WSPR / recent reports": "PSK Reporter від’єднано; показано доступні повідомлення WSPR та нещодавні повідомлення",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "Повідомлення про приймання — вибірка, а не гарантія покриття. Відсутність повідомлень не означає, що діапазон закритий.",
-  "VHF Propagation (2 m)": "Проходження УКХ (2 м)"
+  "VHF Propagation (2 m)": "Проходження УКХ (2 м)",
+  "PROVIDERS": "ДЖЕРЕЛА"
 }

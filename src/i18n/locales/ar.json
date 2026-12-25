@@ -6432,5 +6432,6 @@
   "Propagation source unavailable": "مصدر بيانات الانتشار غير متاح",
   "PSK Reporter disconnected; showing available WSPR / recent reports": "انقطع اتصال PSK Reporter؛ تُعرض تقارير WSPR والتقارير الحديثة المتاحة",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "تقارير الاستقبال عينات وليست تغطية مضمونة. غياب التقارير لا يعني أن النطاق مغلق.",
-  "VHF Propagation (2 m)": "انتشار الموجات المترية (متران)"
+  "VHF Propagation (2 m)": "انتشار الموجات المترية (متران)",
+  "PROVIDERS": "المزوّدون"
 }

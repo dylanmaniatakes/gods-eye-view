@@ -5,7 +5,6 @@ export const DEFAULT_AUSTIN_ROWS_URL =
 /** Default cap on Austin cameras after distance-based prioritization. */
 export const DEFAULT_AUSTIN_MAX_SOURCES = 250;
 /**
-/**
  * Slots every pack shares round-robin before any reservation applies. A
  * reserved pack (Québec, World, and opt-in statewide 511PA) only takes
  * capacity above this floor, so a cap at or below it thins every region
@@ -20,7 +19,7 @@ export const CCTV_SHARED_SOURCE_SLOTS = 4000;
  * cameras. Operators can still choose a smaller shared budget for
  * constrained installations.
  */
-export const DEFAULT_CCTV_MAX_SOURCES = 12000;
+export const DEFAULT_CCTV_MAX_SOURCES = 12800;
 /** Hard upper bound for CCTV_MAX_SOURCES; also sizes the health map. */
 export const CCTV_MAX_SOURCES_CEILING = 20000;
 /** Full current 511PA catalog, with room for growth before its own cap. */

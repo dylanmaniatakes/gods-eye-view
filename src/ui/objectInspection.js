@@ -1,7 +1,4 @@
-import {
-  bindTrackingClickGesture,
-  isTrackingSelectionGesture,
-} from '../data/trackingClickGesture.js';
+import { isTrackingSelectionGesture } from '../data/trackingClickGesture.js';
 import * as Cesium from 'cesium';
 import {
   getContextStore,
@@ -119,6 +116,72 @@ export function readInspection(manager, target) {
     altitudeM: live?.altitudeM ?? live?.altitude ?? 0,
     fields: inspectionFields(details),
   };
+}
+
+/**
+ * Bind LEFT_DOWN/MOUSE_MOVE/LEFT_UP accounting ahead of a scene click, so a
+ * camera drag that ends near its start is not a selection.
+ */
+function bindTrackingClickGesture(handler, onClick, options = {}) {
+  const now = options.now || (() => performance.now());
+  const eventTypes = options.eventTypes || Cesium.ScreenSpaceEventType;
+  let pressActive = false;
+  let pressStartedAt = 0;
+  let previousPosition = null;
+  let travelPx = 0;
+  let completedGesture = null;
+
+  const appendTravel = (position) => {
+    if (
+      !pressActive ||
+      !Number.isFinite(position?.x) ||
+      !Number.isFinite(position?.y)
+    )
+      return;
+    if (previousPosition) {
+      travelPx += Math.hypot(
+        position.x - previousPosition.x,
+        position.y - previousPosition.y,
+      );
+    }
+    previousPosition = { x: position.x, y: position.y };
+  };
+
+  const finishPress = (position) => {
+    if (!pressActive) return;
+    appendTravel(position);
+    completedGesture = {
+      travelPx,
+      durationMs: Math.max(0, now() - pressStartedAt),
+    };
+    pressActive = false;
+    previousPosition = null;
+  };
+
+  handler.setInputAction((event) => {
+    pressActive = true;
+    pressStartedAt = now();
+    previousPosition = null;
+    travelPx = 0;
+    completedGesture = null;
+    appendTravel(event?.position);
+  }, eventTypes.LEFT_DOWN);
+
+  handler.setInputAction((event) => {
+    appendTravel(event?.endPosition ?? event?.position);
+  }, eventTypes.MOUSE_MOVE);
+
+  handler.setInputAction((event) => {
+    finishPress(event?.position);
+  }, eventTypes.LEFT_UP);
+
+  handler.setInputAction((click) => {
+    if (pressActive) finishPress(click?.position);
+    const gesture = completedGesture || { travelPx: 0, durationMs: 0 };
+    completedGesture = null;
+    if (!isPointerFree()) return;
+    onClick(click, gesture);
+  }, eventTypes.LEFT_CLICK);
 }
 
 /** Own map inspection and explicit double-click focus, alongside layer click handlers. */

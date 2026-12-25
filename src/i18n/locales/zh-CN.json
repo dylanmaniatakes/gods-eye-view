@@ -5502,5 +5502,6 @@
   "Propagation source unavailable": "传播数据源不可用",
   "PSK Reporter disconnected; showing available WSPR / recent reports": "PSK Reporter已断开；正在显示可用的WSPR和近期报告",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "接收报告是采样数据，不保证覆盖范围。没有报告并不表示波段不通。",
-  "VHF Propagation (2 m)": "甚高频传播（2米）"
+  "VHF Propagation (2 m)": "甚高频传播（2米）",
+  "PROVIDERS": "服务商"
 }
