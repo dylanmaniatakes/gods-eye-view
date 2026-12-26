@@ -1,4 +1,3 @@
-import * as Cesium from 'cesium';
 import { createChesterCountyEmsLayer } from '../../layers/chesterCountyEms/index.js';
 import { overlayHost } from './overlayHost.js';
 import { hitTestWorldOverlay } from '../../overlays/worldOverlay.js';
@@ -11,8 +10,6 @@ export function createApplicationChesterCountyEms(options) {
     ...options,
     overlayHost: { ...overlayHost, hitTest: hitTestWorldOverlay },
     openExternal: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
-    screenSpaceEventHandlerFactory: (viewer) =>
-      new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas),
     picking,
     pointer: { isPointerFree },
   });

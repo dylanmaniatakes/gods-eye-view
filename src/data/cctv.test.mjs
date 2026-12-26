@@ -294,18 +294,24 @@ test('a grouped venue materializes coverage only for its selected court', () => 
     projection: null,
   }));
   try {
-    _setCctvCoverageStateForTest({
-      viewer: { entities: { add: (entity) => entity } },
-      records,
-      activeCameraId: 'court-5',
-    });
-    refreshCoverageStyles();
-    assert.deepEqual(
-      records
-        .filter((record) => record.coverageEntities.length)
-        .map((record) => record.camera.id),
-      ['court-5'],
-    );
+    const viewer = { entities: { add: (entity) => entity } };
+    const { unbind } = bindFakeDraw(viewer);
+    try {
+      _setCctvCoverageStateForTest({
+        viewer,
+        records,
+        activeCameraId: 'court-5',
+      });
+      refreshCoverageStyles();
+      assert.deepEqual(
+        records
+          .filter((record) => record.coverageEntities.length)
+          .map((record) => record.camera.id),
+        ['court-5'],
+      );
+    } finally {
+      unbind();
+    }
   } finally {
     _setCctvCoverageStateForTest({ enabled: false });
   }

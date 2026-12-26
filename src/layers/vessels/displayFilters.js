@@ -129,9 +129,6 @@ export function createVesselDisplayFilters({ vesselState, parts, services }) {
       attachVesselPanel(handler) {
         openPanel = typeof handler === 'function' ? handler : null;
       },
-      setRowControlsListener(handler) {
-        listener = handler;
-      },
       getRowControls() {
         return {
           chips: [

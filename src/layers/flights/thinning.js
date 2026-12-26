@@ -246,7 +246,7 @@ export function createThinning({
       : flightSubordinationStrength(heightM, hasActiveStaticLayer());
     if (tuning.setSubordination?.(sub)) {
       tunedVersion = tuning.version;
-      parts.icons._syncRecede?.();
+      parts.icons?._syncRecede?.();
       parts.icons._syncFarScale?.();
       parts.icons._syncFleetAlpha?.();
     }
@@ -457,7 +457,7 @@ export function createThinning({
     tuning.setSubordination?.(sub);
     const tuningChanged = tunedVersion !== tuning.version;
     if (tuningChanged) {
-      parts.icons._syncRecede?.();
+      parts.icons?._syncRecede?.();
       parts.icons._syncFarScale?.();
       parts.icons._syncFleetAlpha?.();
     }

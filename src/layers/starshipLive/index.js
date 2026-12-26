@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium';
 import { msg, t } from '../../i18n/index.js';
 import { isPointerFree } from '../../data/inputOwnership.js';
+import { inputFor } from '../../input/dispatcher.js';
 
 const TRAIL_LIMIT = 240;
 /**
@@ -91,24 +92,18 @@ export function createStarshipLiveLayer({ source, services = {} }) {
 
   function installClickHandler() {
     if (clickHandler || !viewer?.scene?.canvas) return;
-    clickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
-    clickHandler.setInputAction((click) => {
-      if (!enabled || destroyed || !isPointerFree() || !click?.position) return;
-      const picked = pickingServices.pickContact
-        ? pickingServices.pickContact(viewer.scene, click.position)
-        : viewer.scene.pick(click.position);
-      const pickedId = pickingServices.resolvePickId
-        ? pickingServices.resolvePickId(picked)
-        : String(picked?.id?.id ?? picked?.primitive?.id ?? '');
+    clickHandler = inputFor(viewer).onClick((event) => {
+      if (!enabled || destroyed || !isPointerFree()) return;
+      const pickedId = event.id;
       if (!pickedId?.startsWith('starship-live:')) return;
       const vehicleId = pickedId.slice('starship-live:'.length);
       selectVehicle(vehicleId);
-    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+    });
   }
 
   function removeClickHandler() {
     if (!clickHandler) return;
-    clickHandler.destroy();
+    clickHandler();
     clickHandler = null;
   }
 
@@ -465,10 +460,6 @@ export function createStarshipLiveLayer({ source, services = {} }) {
           ),
         ),
       };
-    },
-
-    setRowControlsListener(value) {
-      listener = typeof value === 'function' ? value : null;
     },
 
     getStats() {

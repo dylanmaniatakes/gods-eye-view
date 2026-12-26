@@ -1,5 +1,7 @@
 import { selectionPopupPreference } from '../../data/selectionPopupPreference.js';
 import { selectionMovesCamera } from '../../data/selectionCameraPolicy.js';
+import { isTrackingSelectionGesture } from '../../data/trackingClickGesture.js';
+import { inputFor } from '../../input/dispatcher.js';
 import * as Cesium from 'cesium';
 import { msg, t } from '../../i18n/index.js';
 import { COUNTIES, countyFor, incidentSource } from './counties.js';
@@ -144,11 +146,11 @@ export function createChesterCountyEmsLayer({
       });
   }
   function installClickHandler() {
-    if (!screenSpaceEventHandlerFactory || !picking || clickHandler) return;
+    if (!picking || clickHandler || !viewer?.scene?.canvas) return;
     picking.registerPickOwner(ID, (id) => id.startsWith(`${ID}:`));
-    clickHandler = screenSpaceEventHandlerFactory(viewer);
-    clickHandler.setInputAction((click) => {
+    clickHandler = inputFor(viewer).onClick((click) => {
       if (pointer && !pointer.isPointerFree()) return;
+      if (click.gesture && !isTrackingSelectionGesture(click.gesture)) return;
       const hit = overlayHost.hitTest?.(click.position?.x, click.position?.y, {
         sourceId: SELECTED,
       });
@@ -158,8 +160,7 @@ export function createChesterCountyEmsLayer({
         if (link) openExternal?.(link);
         return;
       }
-      const picked = viewer.scene.pick(click.position);
-      const id = picking.resolvePickId(picked);
+      const id = click.id;
       if (id?.startsWith(`${ID}:`)) {
         select(id.slice(ID.length + 1));
         return;
@@ -167,7 +168,7 @@ export function createChesterCountyEmsLayer({
       if (id && picking.isOwnedByOtherLayer(ID, id)) return;
       clearSelection();
       notify();
-    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+    });
   }
   const notify = () => {
     rowControlsListener?.();
@@ -430,7 +431,7 @@ export function createChesterCountyEmsLayer({
       request?.abort();
       request = null;
       clearSelection();
-      clickHandler?.destroy();
+      clickHandler?.();
       clickHandler = null;
       picking?.unregisterPickOwner(ID);
       if (dataSource) dataSource.show = false;
@@ -516,9 +517,6 @@ export function createChesterCountyEmsLayer({
           })),
         ],
       };
-    },
-    setRowControlsListener(listener) {
-      rowControlsListener = typeof listener === 'function' ? listener : null;
     },
     getIncidentPanelState() {
       const allRows = snapshot?.rows || [];

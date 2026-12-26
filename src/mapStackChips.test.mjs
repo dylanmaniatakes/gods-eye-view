@@ -330,7 +330,7 @@ test('a registered source marked presented shows after the approved ones', () =>
   );
   assert.deepEqual(
     chips.map((chip) => chip.id),
-    ['photoreal', 'bing-aerial', 'bing-labels', 'esri-imagery', 'osm', 'plain'],
+    ['photoreal', 'bing-aerial', 'bing-labels', 'esri-imagery', 'esri-hybrid', 'osm', 'plain'],
   );
   assert.equal(chips.at(-1).active, true);
 });

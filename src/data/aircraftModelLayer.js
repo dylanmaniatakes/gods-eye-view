@@ -1530,7 +1530,7 @@ export function createAircraftModels({
       // Every frame too: the icons recede by the tuning as it is now, so a
       // change shows on the next frame, shown or not, and active models in the
       // handoff band track sprite size every frame (not on the 80 ms DR tick).
-      parts.icons._syncRecede?.();
+      parts.icons?._syncRecede?.();
       _fleetPass();
       _syncHandoffModelSizes();
     } finally {

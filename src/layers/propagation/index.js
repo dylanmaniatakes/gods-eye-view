@@ -284,9 +284,7 @@ export function createPropagationLayer({
       render();
       listener?.();
     },
-    setRowControlsListener(next) {
-      listener = next;
-    },
+
     getRowControls() {
       const visible = visibleRows();
       const longest = visible.reduce(

@@ -118,6 +118,10 @@ export function readInspection(manager, target) {
   };
 }
 
+/** The Cesium click handler this fork's inspection panel binds for itself. */
+const CesiumClickHandler = Cesium.ScreenSpaceEventHandler;
+const defaultInspectionHandler = (canvas) => new CesiumClickHandler(canvas);
+
 /**
  * Bind LEFT_DOWN/MOUSE_MOVE/LEFT_UP accounting ahead of a scene click, so a
  * camera drag that ends near its start is not a selection.
@@ -192,7 +196,7 @@ export function createObjectInspection({
   reveal,
   focus,
   restore,
-  handlerFactory = (canvas) => new Cesium.ScreenSpaceEventHandler(canvas),
+  handlerFactory = defaultInspectionHandler,
   eventTarget = globalThis.window,
   schedule = (fn) => setTimeout(fn, 0),
 }) {
@@ -205,7 +209,7 @@ export function createObjectInspection({
   const doubleType = Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK;
   const stock = viewer.screenSpaceEventHandler;
   const stockDouble = stock?.getInputAction(doubleType);
-  stock?.removeInputAction(doubleType);
+  stock?.removeInputAction?.(doubleType);
   function refresh() {
     if (stopped) return null;
     const model = readInspection(getManager(), target);

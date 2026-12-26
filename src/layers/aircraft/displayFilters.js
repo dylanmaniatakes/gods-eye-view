@@ -58,8 +58,9 @@ export function createAircraftDisplayFilters({
       candidates.length = 0;
     }
     if (!thin) allowed = null;
-    for (const [id, bb] of flightState._billboards) {
-      const info = flightState.records.data.get(id) || {};
+    const records = flightState.records.data;
+    const icons = flightState._icons;
+    for (const [id, info] of records) {
       let frame = motion.get(id);
       if (!frame) {
         frame = {
@@ -68,12 +69,13 @@ export function createAircraftDisplayFilters({
         };
         motion.set(id, frame);
       }
+      const placed = icons?.position?.(id, renderTime) ?? null;
       const sample =
         id === flightState._trackedIcao
-          ? bb.position
+          ? placed
           : parts.motion?._deadReckon(id, frame.position, renderTime);
       frame.hasMotion = Boolean(sample);
-      const current = sample || bb.position;
+      const current = sample || placed;
       if (current && current !== frame.position)
         Cesium.Cartesian3.clone(current, frame.position);
       frame.course = flightState._drCourseDeg;
@@ -89,9 +91,8 @@ export function createAircraftDisplayFilters({
       candidates.push(frame.candidate);
     }
     // Retention follows the actual record set, never an ever-growing ID cache.
-    if (motion.size > flightState._billboards.size)
-      for (const id of motion.keys())
-        if (!flightState._billboards.has(id)) motion.delete(id);
+    if (motion.size > records.size)
+      for (const id of motion.keys()) if (!records.has(id)) motion.delete(id);
     if (solve) {
       allowed = selectFlightDisplay(candidates, {
         filters,
@@ -143,7 +144,6 @@ export function createAircraftDisplayFilters({
         )
       )
         continue;
-      const bb = flightState._billboards.get(id);
       rows.push({
         id,
         label:
@@ -159,7 +159,8 @@ export function createAircraftDisplayFilters({
         onGround: info.onGround === true,
         selected: id === flightState._trackedIcao,
         visible:
-          bb?.show === true || flightState._models.get(id)?.show === true,
+          flightState._icons?.has?.(id) === true ||
+          flightState._models.get(id)?.show === true,
       });
     }
     rows.sort(
@@ -201,9 +202,6 @@ export function createAircraftDisplayFilters({
       getFlightList,
       attachFlightPanel(handler) {
         openPanel = typeof handler === 'function' ? handler : null;
-      },
-      setRowControlsListener(handler) {
-        listener = handler;
       },
       getRowControls() {
         return {
