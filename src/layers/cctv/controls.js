@@ -1,5 +1,5 @@
 import { clamp } from '../../geo/vector.js';
-import { findCamera } from '../../render/rendererOf.js';
+import { findCamera, rendererOf } from '../../render/rendererOf.js';
 import { stepChips } from '../../data/layerSteps.js';
 import {
   ACTIVE_FRAME_REFRESH_MS,
@@ -12,6 +12,11 @@ import {
   DEFAULT_CAMERA_CALIBRATION,
   CALIBRATION_RANGE_FLOOR_M,
 } from './policy.js';
+import {
+  cameraCategory,
+  cameraCategoryCounts,
+  cameraIsEnabled,
+} from './categories.js';
 import { CCTV_HELPER_PICK_ID } from './pickIds.js';
 import { isHeadingEstimated } from './headingConfidence.js';
 import { t } from '../../i18n/index.js';
@@ -230,6 +235,48 @@ export function createControls({
 
     updateInterval: DEFAULT_UPDATE_INTERVAL_MS,
 
+    /** Enable one catalog category without rebuilding or duplicating the viewer. */
+    setCameraCategoryEnabled(category, enabled) {
+      if (
+        !['general', 'penndot'].includes(category) ||
+        typeof enabled !== 'boolean'
+      )
+        return false;
+      layerState._cameraCategories ||= { general: true, penndot: true };
+      layerState._cameraCategories[category] = enabled;
+      layerState._count = layerState._records.filter(({ camera }) =>
+        cameraIsEnabled(camera, layerState._cameraCategories),
+      ).length;
+      layerState._cameraIndexCache = null;
+      layerState._coverageVisibleCache = null;
+      const active =
+        layerState._activeCameraId &&
+        layerState._recordById.get(layerState._activeCameraId);
+      if (
+        active &&
+        !cameraIsEnabled(active.camera, layerState._cameraCategories)
+      )
+        parts.selection.deactivateActiveCamera();
+      const hover =
+        layerState._hoverCardId &&
+        layerState._recordById.get(layerState._hoverCardId);
+      if (hover && !cameraIsEnabled(hover.camera, layerState._cameraCategories))
+        parts.hover.clearHoverCard();
+      if (layerState._enabled && layerState._viewer) {
+        parts.rendering.refreshHorizonCulling();
+        parts.rendering.refreshCoverageStyles();
+        parts.geometryQueue.enqueueViewGeometry();
+        parts.cards.refreshAmbientCards();
+      }
+      parts.presentation.notifyListeners();
+      layerState._viewer
+        ? rendererOf(layerState._viewer)?.frame?.requestRender?.(
+            'cctv-categories',
+          )
+        : undefined;
+      return true;
+    },
+
     /**
      * Applies runtime parameter changes: coverage/projection toggles, auto-hop
      * settings, camera selection, and calibration patches/resets.
@@ -302,7 +349,11 @@ export function createControls({
       // The cameras the view pass shows, not icons it has hidden.
       const result = (layerState._detectResult ??= []);
       result.length = 0;
-      const records = layerState._viewRecords;
+      const records = options.category
+        ? layerState._viewRecords.filter(
+            ({ camera }) => cameraCategory(camera) === options.category,
+          )
+        : layerState._viewRecords;
       if (!layerState._enabled || records.length === 0) return result;
       const total = records.length;
       const configuredCap = Number.isFinite(presentation?.detectMaxCount)
@@ -644,6 +695,10 @@ export function createControls({
     getStats() {
       return {
         count: layerState._count,
+        categoryCounts: {
+          ...(layerState._cameraCategoryCounts ||
+            cameraCategoryCounts(layerState._records)),
+        },
         lastUpdate: layerState._lastUpdate,
         error: layerState._lastError,
         loading: layerState._geoLoading,
@@ -742,14 +797,17 @@ export function createControls({
      * @returns {string|null} The newly active camera ID, or null if catalog is empty.
      */
     cycleCamera(step = 1, options = {}) {
-      if (!layerState._records.length) return null;
+      const records = layerState._records.filter(({ camera }) =>
+        cameraIsEnabled(camera, layerState._cameraCategories),
+      );
+      if (!records.length) return null;
       const current = parts.selection.getActiveRecord();
       const nextIdx = parts.navigation.cctvCycleIndex(
-        layerState._records.findIndex((record) => record === current),
+        records.findIndex((record) => record === current),
         step,
-        layerState._records.length,
+        records.length,
       );
-      const nextId = layerState._records[nextIdx].camera.id;
+      const nextId = records[nextIdx].camera.id;
       parts.selection.setActiveCamera(nextId);
       if (options.focus) {
         parts.navigation.focusCamera(nextId, options.durationSec || 1.8);

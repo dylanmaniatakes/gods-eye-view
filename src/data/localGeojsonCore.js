@@ -1,3 +1,4 @@
+import { selectionMovesCamera } from './selectionCameraPolicy.js';
 import {
   CONTEXT_AREA,
   CONTEXT_FEATURE,
@@ -1956,6 +1957,7 @@ export function createLocalGeoJsonLayer(
       ? { lon: part.carrier.record.lon, lat: part.carrier.record.lat }
       : part.flyTo;
     if (!target) return;
+    if (!selectionMovesCamera()) return;
     // Before the hold: with no camera, nothing would end it.
     const camera = cameraOf(viewer);
     // Hold camera input so the user's input doesn't cancel the flight.

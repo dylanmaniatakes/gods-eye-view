@@ -17,6 +17,13 @@ export const PANEL_RAIL_ITEMS = Object.freeze({
   // `context` keeps the panel's name apart from the satellite class of the
   // same English word.
   'pp-toggles': { icon: 'palette', label: msg('VISUAL'), context: 'panel' },
+  'object-inspection-panel': { icon: 'radar', label: msg('OBJECT DETAILS') },
+  'flight-panel': { icon: 'flight', label: msg('FLIGHTS') },
+  'vessel-panel': { icon: 'directions_boat', label: msg('VESSELS') },
+  'chester-county-panel': {
+    icon: 'local_fire_department',
+    label: msg('COUNTY EMS'),
+  },
   // Weather, News and Recent Imagery have list tabs in Context.
   // Space Missions shows its list in Inspect.
   'global-context-panel': { icon: 'radar', label: msg('CONTEXT') },

@@ -15,6 +15,10 @@ import { useBhoteKoshiPanelStore } from '../stores/bhoteKoshiPanel.js';
 import { usePanelChromeStore } from '../stores/panelChrome.js';
 import { missionCardKey, sayWords, useEntityCardStore } from '../stores/entityCard.js';
 import { useSceneStore } from '../stores/scenes.js';
+import ObjectInspection from './panels/ObjectInspection.vue';
+import FlightPanel from './panels/FlightPanel.vue';
+import VesselPanel from './panels/VesselPanel.vue';
+import ChesterCountyPanel from './panels/ChesterCountyPanel.vue';
 import { usePinnedStore } from '../stores/pinned.js';
 import { useCctvStore } from '../stores/cctv.js';
 import { useContextStore } from '../stores/context.js';
@@ -1283,6 +1287,10 @@ watch(contextOpen, (open) => open || pinned.releaseNotice());
 <template>
   <!-- Global Context is deliberately independent from the left layer accordion. -->
   <aside id="right-context-rail" class="ui-scroll" v-class-toggle="{ 'bhote-event-active': !!bhotePanel }" @keydown.capture="onEscape">
+    <ObjectInspection />
+    <FlightPanel />
+    <VesselPanel />
+    <ChesterCountyPanel />
     <RailPanel id="global-context-panel" :title="t('CONTEXT')" :data-context-moving="contextOpen && showInspect && entityCards.viewMoving ? 'true' : undefined" sideways scroll rail-scroller>
         <!-- Folded, the name opens the panel too, not only the ◀ button. -->
         <template #title>

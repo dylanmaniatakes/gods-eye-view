@@ -1,3 +1,5 @@
+import { selectionMovesCamera } from '../../data/selectionCameraPolicy.js';
+import * as Cesium from 'cesium';
 import { isFollowing } from '../../data/followed.js';
 import { isPointerFree } from '../../data/inputOwnership.js';
 import { inputFor } from '../../input/dispatcher.js';
@@ -166,6 +168,11 @@ function markerLaunchId(hit) {
   return hit.entryId.startsWith('launch:') ? hit.entryId.slice(7) : null;
 }
 
+/** Selection moves the camera unless storage says inspect; no storage keeps focus. */
+function movesCameraOnSelection() {
+  return globalThis.localStorage == null || selectionMovesCamera();
+}
+
 export function createLifecycle({ state: layerState, services, parts }) {
   const {
     holdContinuousRender,
@@ -205,7 +212,7 @@ export function createLifecycle({ state: layerState, services, parts }) {
     const launch = layerState._launches.find((entry) => entry.id === id);
     if (!launch) return false;
     parts.selection.setSelectedMission(launch.id);
-    if (move) parts.selection.focusMission(launch);
+    if (move && movesCameraOnSelection()) parts.selection.focusMission(launch);
     parts.controls.notifyGlobePick(launch.id);
     return true;
   };

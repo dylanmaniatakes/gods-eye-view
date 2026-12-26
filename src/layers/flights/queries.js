@@ -551,6 +551,7 @@ export function createQueries({
      * @param {{models3d?: boolean, models3dMode?: 'proximity'|'all', selectedFlightsTrackingId?: string|null}} params
      */
     setParams(params = {}, { origin = 'programmatic' } = {}) {
+      if (params.displayFilters) parts.display?.set(params.displayFilters);
       if (
         isExplicitLayerStateOrigin(origin) &&
         !Object.hasOwn(params, 'selectedFlightsTrackingId')
@@ -632,6 +633,7 @@ export function createQueries({
 
     getParams() {
       return {
+        displayFilters: parts.display?.get(),
         models3d: flightState._models3dEnabled,
         models3dMode: flightState._models3dMode,
         irBoost: flightState._irBoost,

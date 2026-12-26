@@ -16,6 +16,8 @@ import { viewerBehind } from './viewers.js';
 import {
   createEsriImagery,
   createIonImagery,
+  createEsriTransportation,
+  createEsriPlaces,
   createOsmImagery,
 } from './mapImagery.js';
 import { createKeylessTerrain, createWorldTerrain } from './mapTerrain.js';
@@ -24,6 +26,8 @@ export const cesiumMapEngine = Object.freeze({
   imagery: Object.freeze({
     osm: createOsmImagery,
     esri: createEsriImagery,
+    esriTransportation: createEsriTransportation,
+    esriPlaces: createEsriPlaces,
     /** `style`: the ion world imagery asset (`MAP_STACKS`' `style`). */
     ion: createIonImagery,
   }),

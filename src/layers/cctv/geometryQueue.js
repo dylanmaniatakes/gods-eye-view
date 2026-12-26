@@ -1,3 +1,4 @@
+import { cameraIsEnabled } from './categories.js';
 import { greatCircleKm } from '../../geoDistance.js';
 import { followedOf } from '../../data/followed.js';
 import { allowsCctvFramePrefetch } from '../../data/cctvCards.js';
@@ -300,6 +301,8 @@ export function createGeometryQueue({
           document.body?.classList.contains('cockpit-mode'),
       }),
       visit: (record) => {
+        if (!cameraIsEnabled(record.camera, layerState._cameraCategories))
+          return;
         try {
           parts.geometry.updateRecordGeometry(record);
         } catch (err) {

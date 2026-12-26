@@ -41,8 +41,6 @@ import {
   DEFAULT_ACTIVE_LABELS,
   VISIBILITY_UPDATE_MS,
   FOCUS_UPDATE_MS,
-  LABEL_GRID_PX,
-  CARD_MIN_SEP_PX,
   followsClock,
 } from './policy.js';
 import {
@@ -845,6 +843,7 @@ export function createRendering({
 
   function resetRecordVisuals() {
     visualRecords = new WeakMap();
+    components.display?.resetVisuals();
     worldXyz = new Float64Array(0);
     screenXy = new Float32Array(0);
     thinSlots = new Int32Array(0);
@@ -1332,7 +1331,8 @@ export function createRendering({
         !visual.thinned &&
         !visual.spotlightHidden &&
         visual.seen &&
-        categoryShown(record),
+        categoryShown(record) &&
+        (components.display?.allows(record) ?? true),
       pos: plan?.pos ?? visual.position,
       image: shipIcon(record),
       size: SHIP_ICON_SIZE,
@@ -2434,6 +2434,7 @@ export function createRendering({
       if (aidsWereHidden && !lastAidsHidden)
         warmStationGround(state.records.all);
       const occluder = makeOccluder(pose);
+      components.display?.prepare();
       const labelCandidates = [];
       // The time the clock pass drew (a playing clock's time moves on within
       // the frame), so only vessels it did not reach are moved.
@@ -2720,10 +2721,14 @@ export function createRendering({
           moveRecordVisual(record, visual, thinMovedLat[i], thinMovedLon[i]);
           movedOnReveal = !segmentsOn();
         }
+        const displayAllowed = components.display?.allows(record) ?? true;
+        const displayFlipped = visual.displayAllowed !== displayAllowed;
+        visual.displayAllowed = displayAllowed;
         visual.visible =
           !aidHidden &&
           !thinned &&
           !spotlightHidden &&
+          displayAllowed &&
           isVisible(visual.cullPosition, occluder, record, visual, cls);
         // One that comes into view was not placed while hidden.
         if (visual.visible && wasVisible === false) cameIntoView = true;
@@ -2739,6 +2744,7 @@ export function createRendering({
             !aidHidden &&
             !thinned &&
             !spotlightHidden &&
+            displayAllowed &&
             isVisible(visual.cullPosition, occluder, record);
         const seen = seenYet(record);
         if (
@@ -2756,6 +2762,7 @@ export function createRendering({
           !movedOnReveal &&
           (visual.seen !== seen ||
             visual.aidHidden !== aidHidden ||
+            displayFlipped ||
             thinFlipped ||
             spotlightHiddenFlipped ||
             spotlightHighlightedFlipped)
@@ -2915,17 +2922,6 @@ export function createRendering({
   }
 
   /**
-   * Source selector for the shared world-overlay pipeline: the
-   * grid declutter picks which vessels get cards — one winner per screen-space
-   * grid cell, priority-ranked, capped — and publishes presentation entries to
-   * the host, which owns projection, final placement, fade and paint. Runs on the
-   * throttled visibility pass and forced refreshes, never per frame. The
-   * selected vessel always gets its full-detail card, even when horizon-culled
-   * from the ambient candidates; its protected entry bypasses ambient quotas.
-   * @param {Array<Object>} records - Horizon-visible vessel records.
-   */
-
-  /**
    * Publish the click-selected vessel's full-detail card to the shared
    * world-overlay host. Ambient vessels no longer emit legacy dark 2-line
    * cards — they speak the unified Glass Shelf / Cockpit Glass language via
@@ -2952,9 +2948,8 @@ export function createRendering({
   }
 
   /**
-   * Publish a complete, bounded source snapshot to the shared host. The source
-   * selector remains authoritative for the 118 px grid and 150 px separation;
-   * the host then composes this demand with sibling ambient-card sources.
+   * Publish the selected detail card (or an empty snapshot) to the shared
+   * host. Existing protected placement and sibling collision policy stay intact.
    * @param {Object[]} entries Formatted vessel card entries.
    */
 

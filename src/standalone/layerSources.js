@@ -1,3 +1,4 @@
+import { createCountyEmsSource } from '../layers/chesterCountyEms/source.js';
 import { createDirectionsSource } from '../layers/directions/source.js';
 import { createRecentImagerySource } from '../layers/recentImagery/source.js';
 import { createOpenFreeMapSource } from '../sources/openFreeMap.js';
@@ -8,6 +9,10 @@ import {
 } from '../sources/live/standalone.js';
 import { createCctvSource } from '../layers/cctv/source.js';
 import { createRadioSource } from '../layers/radio/source.js';
+import {
+  createWsprPropagationSource,
+  createVhfPropagationSource,
+} from '../layers/propagation/source.js';
 import { createTransitSource } from '../layers/transit/source.js';
 import { createRailSource } from '../layers/rail/source.js';
 import { createTrafficSource } from '../layers/traffic/source.js';
@@ -15,7 +20,8 @@ import { createBikeshareSource } from '../layers/bikeshare/source.js';
 import { createInstallationSource } from '../layers/installations/source.js';
 import { createSatelliteSource } from '../layers/satellites/source.js';
 import { createLaunchSource } from '../layers/launches/source.js';
-import { createAlprTileSource } from '../layers/alpr/source.js';
+import { createStarshipLiveSource } from '../layers/starshipLive/source.js';
+import { createCombinedAlprSource } from '../layers/alpr/source.js';
 import { createWeatherSource } from '../layers/weather/source.js';
 import { createCycloneSource } from '../layers/cyclones/source.js';
 import { createWindSource } from '../layers/wind/source.js';
@@ -63,6 +69,7 @@ export function createStandaloneLayerSources(
   });
   const defaults = {
     ...createReferenceSources(),
+    'chester-county-ems': createCountyEmsSource(),
     directions: createDirectionsSource(),
     'recent-imagery': createRecentImagerySource({
       // Opens the connection to the COG bucket while a Sentinel-2 search runs.
@@ -78,6 +85,8 @@ export function createStandaloneLayerSources(
     }),
     cctv: createCctvSource(),
     radio: createRadioSource(),
+    'hf-propagation': createWsprPropagationSource(),
+    'vhf-propagation': createVhfPropagationSource(),
     traffic: createTrafficSource({ mapTiles: trafficTiles }),
     transit: createTransitSource(),
     rail: createRailSource(),
@@ -85,7 +94,8 @@ export function createStandaloneLayerSources(
     installations: createInstallationSource({ mapTiles: installationTiles }),
     satellites: createSatelliteSource(),
     launches: createLaunchSource(),
-    alpr: createAlprTileSource(),
+    'starship-live': createStarshipLiveSource(),
+    alpr: createCombinedAlprSource(),
     firms: createFirmsSource(),
     's2-ghostmaps': createGhostMapsSource(),
     // Same-origin /api/news: the local server proxies GEV_NEWS_ORIGIN and,

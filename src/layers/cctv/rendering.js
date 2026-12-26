@@ -1,3 +1,4 @@
+import { cameraIsEnabled } from './categories.js';
 import { createCountMarkers } from './countMarkers.js';
 import { addCellCamera, createCameraCell } from '../../data/cctvCellCounts.js';
 import { isHeadingEstimated } from './headingConfidence.js';
@@ -607,7 +608,7 @@ export function createRendering({
     const activeId = layerState._activeCameraId;
     const project = screenProjector(pose, width, height);
     const pass = (layerState._viewPassId = (layerState._viewPassId || 0) + 1);
-    const shown = [];
+    let shown = [];
     const cells = new Map();
     const visibleCells = [];
     // Drawn terrain where the globe is the surface. The photoreal stack has
@@ -632,6 +633,8 @@ export function createRendering({
       s.y <= 2 * height;
     const regrounded = [];
     for (const record of layerState._records) {
+      if (!cameraIsEnabled(record.camera, layerState._cameraCategories))
+        continue;
       const position = record.position;
       if (!position) continue;
       const vx = position.x * inverseRadii.x - cx;
@@ -768,6 +771,23 @@ export function createRendering({
         record.viewPass = pass;
         shown.push(record);
       }
+    }
+    // Explicit venue groups share one marker even at street zoom. Selecting
+    // another court replaces that marker instead of stacking identical icons.
+    const venues = new Map();
+    for (const record of shown) {
+      const group = record.camera.groupId;
+      if (!group) continue;
+      const previous = venues.get(group);
+      if (!previous || record.camera.id === activeId) venues.set(group, record);
+    }
+    if (venues.size) {
+      shown = shown.filter((record) => {
+        const winner = venues.get(record.camera.groupId);
+        if (!winner || winner === record) return true;
+        record.viewPass = 0;
+        return false;
+      });
     }
     clearActiveOfCounts(project, pose, metresPerPixelPerMetre, pass);
     const writes = [];

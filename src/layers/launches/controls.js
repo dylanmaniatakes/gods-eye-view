@@ -146,6 +146,20 @@ export function createControls({ state: layerState, parts, source }) {
       return result;
     },
 
+    /** Selected mission data without scene resources. */
+    getInspectionInfo() {
+      const mission = layerState._launches.find(
+        (item) => item.id === layerState._selectedLaunchId,
+      );
+      return layerState._enabled && mission
+        ? {
+            ...mission,
+            latitude: mission.lat,
+            longitude: mission.lon,
+            label: mission.name || mission.missionName,
+          }
+        : null;
+    },
     /**
      * Why a start failed, for the person: the mission index never loaded.
      * Null when the failure is not the index's (the app then names it).

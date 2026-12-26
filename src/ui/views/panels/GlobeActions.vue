@@ -3,6 +3,8 @@ import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import { t } from '../../../i18n/index.js';
 import { useGlobeActionsStore } from '../../stores/globeActions.js';
+import { useObjectInspectionStore } from '../../stores/objectInspection.js';
+import SavedViews from './SavedViews.vue';
 import GlobeCompass from './GlobeCompass.vue';
 import UiButton from '../../kit/UiButton.vue';
 import UiIcon from '../../kit/UiIcon.vue';
@@ -13,6 +15,7 @@ import UiIcon from '../../kit/UiIcon.vue';
 // changes on every frame a rotating camera draws, so only the compass reads
 // it; the bar renders again only when the tilt changes.
 const globe = useGlobeActionsStore();
+const inspection = useObjectInspectionStore();
 const { clearBusy, resetBusy, camera } = storeToRefs(globe);
 const { act } = globe;
 const tilted = computed(() => Boolean(camera.value?.tilted));
@@ -29,6 +32,10 @@ const tilted = computed(() => Boolean(camera.value?.tilted));
   <UiButton id="tilt-map-view" :aria-label="tilted ? t('Return map to straight-down view') : t('Tilt map to oblique view')" :pressed="tilted" :title="t('Toggle straight-down and tilted map views')" @click="act('tilt')">
     <UiIcon name="view_in_ar" :size="null" />
   </UiButton>
+  <UiButton v-if="inspection.canReturn" id="restore-last-object-view" :aria-label="t('Restore last view')" :title="t('Restore last view')" @click="inspection.act('restore')">
+    <UiIcon name="arrow_left" :size="null" />
+  </UiButton>
+  <SavedViews />
   <GlobeCompass @click="act(globe.answers('toggleNorthLock') ? 'toggleNorthLock' : 'northUp')" />
   <UiButton id="reset-globe-view" :aria-label="resetBusy ? t('Resetting to full globe view') : t('Reset to full globe view')" :title="t('Reset camera and return to full globe view')" @click="act('reset')">
     <UiIcon name="public" :size="null" />

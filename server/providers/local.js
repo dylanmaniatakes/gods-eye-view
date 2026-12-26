@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { countyEmsProxy } from './countyEms.js';
 import { openAqProxy } from './openAq.js';
 import { airQualityFieldProxy } from './airQualityField.js';
 import { openSkyProxy } from './aircraft/opensky.js';
@@ -7,6 +9,7 @@ import {
   rocketLaunchesProxy,
 } from './space.js';
 import { issTelemetryProxy } from './space/issTelemetry.js';
+import { starshipLiveProxy } from './space/starshipLive.js';
 import { tomtomProxy } from './traffic.js';
 import { firmsProxy } from './firms.js';
 import { terrainHeightsProxy } from './terrain.js';
@@ -66,6 +69,7 @@ function localProviderPlugins({
     return provider;
   }
   return [
+    countyEmsProxy(),
     withCount('flights', openSkyProxy()),
     withCount('satellites', celestrakProxy()),
     amateurSatellitesProxy(),
@@ -73,6 +77,7 @@ function localProviderPlugins({
     tomtomProxy(),
     withCount('local-firms', firmsProxy()),
     rocketLaunchesProxy(),
+    starshipLiveProxy(),
     terrainHeightsProxy(),
     adsbdbProxy(),
     overpassProxy(),

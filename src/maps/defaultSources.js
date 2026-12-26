@@ -61,7 +61,15 @@ export function createDefaultMapSources({
         ...common,
         imagery,
         terrain,
-        ...(descriptor.id === 'esri-imagery'
+        ...(descriptor.id === 'esri-hybrid'
+          ? {
+              overlays: [
+                () => engineOf().imagery.esriTransportation(),
+                () => engineOf().imagery.esriPlaces(),
+              ],
+            }
+          : {}),
+        ...(descriptor.kind === 'esri-imagery'
           ? {
               // Esri is credited by its imagery layer, "Powered by Esri —
               // Source: …", in Data attribution while it is shown.

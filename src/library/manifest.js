@@ -17,8 +17,13 @@ import {
   libraryLayerId,
 } from '../data/libraryLayerIds.js';
 
-/** The three entry kinds this build renders. */
-export const LIBRARY_KINDS = Object.freeze(['dataset', 'tiles', 'pack']);
+/** The four entry kinds this build renders. */
+export const LIBRARY_KINDS = Object.freeze([
+  'dataset',
+  'tiles',
+  'provider',
+  'pack',
+]);
 
 /**
  * Formats a `dataset` entry may declare: vector formats, normalized to
@@ -147,6 +152,14 @@ export const LIBRARY_FAMILIES = Object.freeze([
 
 /** Host layers a `pack` entry may extend, with the env switch grammar. */
 export const PACK_HOSTS = Object.freeze(['cctv']);
+/** Core layer ids a `provider` entry may point at. */
+export const PROVIDER_LAYER_IDS = Object.freeze([
+  'starship-live',
+  'chester-county-ems',
+  'penndot-traffic-cams',
+  'hf-propagation',
+  'vhf-propagation',
+]);
 
 export const DEFAULT_CACHE_SECONDS = 3600;
 export const MIN_CACHE_SECONDS = 60;
@@ -170,6 +183,7 @@ export const MIN_VIEW_ALTITUDE_M = 300;
 export const MAX_VIEW_ALTITUDE_M = 50_000;
 
 const TOP_LEVEL_KEYS = new Set([
+  'layer',
   'id',
   'kind',
   'family',
@@ -333,11 +347,14 @@ function checkSource(entry, errors) {
       ? DATASET_FORMATS
       : kind === 'tiles'
         ? TILE_FORMATS
-        : ['host'];
+        : kind === 'provider'
+          ? ['app-layer']
+          : ['host'];
   if (!formats.includes(source.format))
     errors.push(`source.format must be one of ${formats.join(', ')}`);
   if (!libraryUpstreamUrl(source.url))
     errors.push('source.url must be an https URL without credentials');
+  if (kind === 'provider') return;
   if (kind === 'pack') return;
   if (!FETCH_MODES.includes(source.fetch))
     errors.push(`source.fetch must be one of ${FETCH_MODES.join(', ')}`);
@@ -783,10 +800,14 @@ export function validateLibraryManifest(raw) {
     if (!TOP_LEVEL_KEYS.has(key)) errors.push(`${key} is not a known field`);
   if (!LIBRARY_ID_PATTERN.test(raw.id ?? ''))
     errors.push('id must be 3–48 lowercase letters, digits or dashes');
-  if (raw.kind === 'provider')
-    errors.push('provider entries are not supported by this build yet');
-  else if (!LIBRARY_KINDS.includes(raw.kind))
+  if (!LIBRARY_KINDS.includes(raw.kind))
     errors.push(`kind must be one of ${LIBRARY_KINDS.join(', ')}`);
+  if (raw.kind === 'provider') {
+    const layer = raw.layer;
+    if (!isObject(layer) || !PROVIDER_LAYER_IDS.includes(layer.id))
+      errors.push(`layer.id must be one of ${PROVIDER_LAYER_IDS.join(', ')}`);
+  } else if (raw.layer !== undefined)
+    errors.push('layer applies to providers only');
   if (!LIBRARY_FAMILIES.includes(raw.family))
     errors.push(`family must be one of ${LIBRARY_FAMILIES.join(', ')}`);
   if (!isText(raw.title, 60)) errors.push('title is required (≤ 60 chars)');

@@ -10,6 +10,7 @@ import { createLifecycle } from './lifecycle.js';
 import { createEvidence } from './evidence.js';
 import { createTesting } from './testing.js';
 import { createQueries, flightQuery } from './queries.js';
+import { createAircraftDisplayFilters } from '../aircraft/displayFilters.js';
 import { createClockFollow } from './clockFollow.js';
 import { createCategories } from './categories.js';
 import { createThinning } from './thinning.js';
@@ -44,6 +45,7 @@ export function createCivilFlightLayer({
     resolveAsset,
     contactModels,
   };
+  parts.display = createAircraftDisplayFilters(context);
   parts.rendering = createRendering(context);
   parts.icons = createIcons(context);
   parts.motion = createMotion(context);
@@ -124,6 +126,7 @@ export function createCivilFlightLayer({
     layer,
     parts.queries.methods,
     parts.lifecycle.methods,
+    parts.display.methods,
     parts.ingestion.methods,
   );
   Object.defineProperty(layer, 'testing', { value: parts.testing });

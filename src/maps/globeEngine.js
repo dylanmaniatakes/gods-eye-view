@@ -208,6 +208,16 @@ async function loadPhotoreal(
   }
 }
 
+/** Esri's transparent reference map services, as a tile spec above imagery. */
+function esriReferenceSpec(name) {
+  return Object.freeze({
+    kind: 'xyz',
+    url: `https://services.arcgisonline.com/ArcGIS/rest/services/Reference/${name}/MapServer/tile/{z}/{y}/{x}`,
+    tiling: 'webMercator',
+    maxLevel: 23,
+  });
+}
+
 export const globeMapEngine = Object.freeze({
   imagery: Object.freeze({
     osm: () =>
@@ -227,6 +237,9 @@ export const globeMapEngine = Object.freeze({
         fetchTile: fetchEsriTile,
         credit: { text: ESRI_IMAGERY_CREDIT, inline: true },
       }),
+    /** Transparent raster references designed to sit above World Imagery. */
+    esriTransportation: () => esriReferenceSpec('World_Transportation'),
+    esriPlaces: () => esriReferenceSpec('World_Boundaries_and_Places'),
     async ion(style, accessToken, { signal } = {}) {
       const token = String(accessToken || '').trim();
       if (!token) throw new Error('Ion imagery requires an explicit token');

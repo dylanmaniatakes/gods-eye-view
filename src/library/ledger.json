@@ -129,5 +129,10 @@
   ["usgs-stream-gage-height", "3j"],
   ["usgs-stream-discharge", "3k"],
   ["usgs-lake-reservoir-levels", "3l"],
-  ["usgs-spring-gauges", "3m"]
+  ["usgs-spring-gauges", "3m"],
+  ["starship-live", "3n"],
+  ["pa-ems", "3o"],
+  ["pa-511-cameras", "3p"],
+  ["hf-propagation", "3q"],
+  ["vhf-propagation", "3r"]
 ]

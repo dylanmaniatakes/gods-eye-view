@@ -911,6 +911,11 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
     disposition: 'enabled+options',
     optionOwner: 'cctv',
   }),
+  Object.freeze({
+    id: 'chester-county-ems',
+    token: '04',
+    disposition: 'enabled-only',
+  }),
   Object.freeze({ id: 'directions', token: 'n', disposition: 'enabled-only' }),
   Object.freeze({
     id: 'drone-airspace',
@@ -932,6 +937,11 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
   Object.freeze({
     id: 'gnss-integrity',
     token: '3',
+    disposition: 'enabled-only',
+  }),
+  Object.freeze({
+    id: 'hf-propagation',
+    token: '06',
     disposition: 'enabled-only',
   }),
   Object.freeze({ id: 'local-dams', token: 'q', disposition: 'enabled-only' }),
@@ -963,6 +973,12 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
     disposition: 'enabled-only',
   }),
   Object.freeze({ id: 'news', token: '00', disposition: 'enabled-only' }),
+  Object.freeze({
+    id: 'penndot-traffic-cams',
+    token: '05',
+    disposition: 'enabled+mirrored-options',
+    optionOwner: 'cctv',
+  }),
   Object.freeze({
     id: 'radio',
     token: 'r',
@@ -1001,6 +1017,11 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
   Object.freeze({ id: 'shipwrecks', token: '01', disposition: 'enabled-only' }),
   Object.freeze({ id: 'ski-pistes', token: '7', disposition: 'enabled-only' }),
   Object.freeze({
+    id: 'starship-live',
+    token: '03',
+    disposition: 'enabled-only',
+  }),
+  Object.freeze({
     id: 'street-level',
     token: '0',
     disposition: 'enabled+options',
@@ -1022,6 +1043,11 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
     token: 'j',
     disposition: 'enabled+options',
     optionOwner: 'transit',
+  }),
+  Object.freeze({
+    id: 'vhf-propagation',
+    token: '07',
+    disposition: 'enabled-only',
   }),
   Object.freeze({
     id: 'weather-cyclones',

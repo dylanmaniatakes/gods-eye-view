@@ -384,6 +384,9 @@ const STACK_ALIASES = new Map([
   ['esri', 'esri-imagery'],
   ['esri imagery', 'esri-imagery'],
   ['esri satellite', 'esri-imagery'],
+  ['esri-hybrid', 'esri-hybrid'],
+  ['esri hybrid', 'esri-hybrid'],
+  ['satellite with labels', 'esri-hybrid'],
   ['osm', 'osm'],
   ['openstreetmap', 'osm'],
   ['open street map', 'osm'],
@@ -5091,7 +5094,10 @@ export async function controlCctv(
       error: 'Enable or disable CCTV through set_layer_visibility',
     };
   }
-  if (!dataManager.isEnabled('cctv')) {
+  if (
+    !dataManager.isEnabled('cctv') &&
+    !dataManager.isEnabled('penndot-traffic-cams')
+  ) {
     return {
       ok: false,
       action: 'control_cctv',

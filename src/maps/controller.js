@@ -61,6 +61,9 @@ export class MapSourceController {
     this._credits = createMapCredits(viewer);
     this._abort = new AbortController();
     this._imageryProviders = new Map();
+    this._overlayProviders = new Map();
+    this._overlayLayers = [];
+    this._activeOverlayProviders = [];
     this._terrainProviders = new Map();
     this._tilesets = new Map();
     this._ownedTilesets = new Set();
@@ -361,6 +364,18 @@ export class MapSourceController {
     const resolution = await this._getImageryProvider(stack);
     if (gen !== this._switchGen) return;
     const source = this._sources.get(resolution.effectiveStackId);
+    // Resolve references before committing, so a newer stack selection can
+    // supersede a slow hybrid request without leaving labels on another map.
+    const overlays = await Promise.all(
+      (source?.overlays || []).map((create, index) =>
+        this._cached(
+          this._overlayProviders,
+          `${source.descriptor.id}:${index}`,
+          create,
+        ),
+      ),
+    );
+    if (gen !== this._switchGen) return;
     // A hidden globe (a 3D stack is shown) gets its terrain before it is
     // shown: terrain installed after has the renderer drop the surface it
     // had just loaded and load it again, the globe blank meanwhile. Terrain
@@ -393,6 +408,7 @@ export class MapSourceController {
         this._engine.addImageryLayer(this.viewer, this._imageryLayer, 0);
       }
     }
+    this._setOverlayLayers(overlays);
     this._credits.show(source?.credit || null);
     // A repeated request still owns a new switch generation. Rebind its
     // failure listener so fallback remains live without accumulating listeners.
@@ -713,11 +729,31 @@ export class MapSourceController {
   _removeImageryLayer() {
     this._removeImageryErrorListener?.();
     this._removeImageryErrorListener = null;
+    this._setOverlayLayers([]);
     if (this._imageryLayer)
       this._engine.removeImageryLayer(this.viewer, this._imageryLayer);
     this._imageryLayer = null;
     this._activeImageryProvider = null;
     this._activeResolution = null;
+  }
+
+  _setOverlayLayers(providers) {
+    if (
+      this._activeOverlayProviders.length === providers.length &&
+      this._activeOverlayProviders.every(
+        (provider, index) => provider === providers[index],
+      )
+    )
+      return;
+    for (const layer of this._overlayLayers)
+      this._engine.removeImageryLayer(this.viewer, layer);
+    this._overlayLayers = providers.map((provider, index) => {
+      const layer = this._createImageryLayer(provider);
+      // Above this controller's base, below data/comparison imagery.
+      this._engine.addImageryLayer(this.viewer, layer, index + 1);
+      return layer;
+    });
+    this._activeOverlayProviders = providers;
   }
   _dispose(value) {
     if (!value || this._disposed.has(value)) return;
@@ -745,6 +781,11 @@ export class MapSourceController {
         (value) => this._dispose(value.provider),
         () => {},
       );
+    for (const promise of this._overlayProviders.values())
+      void Promise.resolve(promise).then(
+        (provider) => this._dispose(provider),
+        () => {},
+      );
     for (const promise of this._terrainProviders.values())
       void Promise.resolve(promise).then(
         (value) => this._dispose(value.provider),
@@ -760,6 +801,7 @@ export class MapSourceController {
         () => {},
       );
     this._imageryProviders.clear();
+    this._overlayProviders.clear();
     this._terrainProviders.clear();
     this._tilesets.clear();
     this._ownedTilesets.clear();

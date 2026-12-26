@@ -143,6 +143,11 @@ import wallonieOrtho from './entries/wallonie-ortho.json' with { type: 'json' };
 import wiStatewideImagery from './entries/wi-statewide-imagery.json' with { type: 'json' };
 import wriGlobalPowerPlants from './entries/wri-global-power-plants.json' with { type: 'json' };
 import wvStatewideImagery from './entries/wv-statewide-imagery.json' with { type: 'json' };
+import starshipLive from './entries/starship-live.json' with { type: 'json' };
+import paEms from './entries/pa-ems.json' with { type: 'json' };
+import pa511Cameras from './entries/pa-511-cameras.json' with { type: 'json' };
+import hfPropagation from './entries/hf-propagation.json' with { type: 'json' };
+import vhfPropagation from './entries/vhf-propagation.json' with { type: 'json' };
 
 /** Raw manifests in file-name order; the validated form is below. */
 export const LIBRARY_MANIFESTS = Object.freeze([
@@ -280,6 +285,11 @@ export const LIBRARY_MANIFESTS = Object.freeze([
   wiStatewideImagery,
   wriGlobalPowerPlants,
   wvStatewideImagery,
+  starshipLive,
+  paEms,
+  pa511Cameras,
+  hfPropagation,
+  vhfPropagation,
 ]);
 
 const validated = validateLibraryCatalog(LIBRARY_MANIFESTS);

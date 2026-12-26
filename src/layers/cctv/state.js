@@ -19,6 +19,8 @@ export function createState({ services }) {
   layerState._counts = null;
 
   layerState._records = [];
+  layerState._cameraCategories = { general: true, penndot: true };
+  layerState._cameraCategoryCounts = { general: 0, penndot: 0 };
 
   layerState._catalogLoaded = false;
   // Where the cameras were, [lat, lon] pairs, while the layer's memory is

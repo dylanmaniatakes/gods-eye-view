@@ -165,6 +165,7 @@ test('Compose resolves shell and project dotenv policy before the launcher start
   assert.deepEqual(config(dotenv), {
     GEV_KEY_SETUP_TRUSTED_PEERS: 'none',
     GEV_ALLOWED_HOSTS: 'globe.example.lan',
+    STARSHIP_LIVE_URL: null,
     GEV_TRUSTED_PROXY_IPS: '127.0.0.1',
   });
   assert.equal(

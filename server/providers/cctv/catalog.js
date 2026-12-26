@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   DEFAULT_CCTV_SOURCE_FILE,
   CCTV_SOURCE_CACHE_MS,
+  DEFAULT_PENNDOT_MAX_SOURCES,
   WORLD_CCTV_SOURCE_COUNT,
 } from './constants.js';
 import { allocateSourceCap, resolveCatalogCap } from './cap.js';
@@ -16,6 +17,8 @@ import { loadQuebecSources, QUEBEC_CAMERA_SOURCE_COUNT } from './quebec.js';
 import { loadSingaporeSourcesFromOpenData } from './singapore.js';
 import { loadSpainSources } from './spain.js';
 import { loadTaiwanSources } from './taiwan.js';
+import { loadChesterCountySources } from './chesterCounty.js';
+import { loadPennDotSources } from './penndot.js';
 import { loadWorldCameraSources } from './worldCameras.js';
 import { loadUsgsHivisSources } from './usgsHivis.js';
 import {
@@ -62,6 +65,21 @@ const envOptIn = (name) => String(process.env[name] || '').trim() === '1';
  * terms are unconfirmed.
  */
 const LIVE_PACKS = [
+  {
+    name: '511pa',
+    // PennDOT requires a video-sharing agreement for direct feed use.
+    enabled: () => envOptIn('CCTV_511PA_ENABLED'),
+    load: loadPennDotSources,
+    // Statewide-scale feed (up to DEFAULT_PENNDOT_MAX_SOURCES): when opted in,
+    // reserve its full own-cap above the shared floor instead of thinning it
+    // round-robin to a few hundred cameras.
+    reservedCount: DEFAULT_PENNDOT_MAX_SOURCES,
+  },
+  {
+    name: 'chester-county',
+    enabled: () => envEnabled('CCTV_CHESTER_COUNTY_ENABLED'),
+    load: loadChesterCountySources,
+  },
   { name: 'austin', enabled: () => true, load: loadAustinSourcesFromOpenData },
   {
     name: 'caltrans',

@@ -1629,6 +1629,90 @@ test('buildSelectedVesselCard: full detail card with MMSI + position time', () =
   ]);
 });
 
+test('civilian detection names stay suppressed while military names retain their independent eligibility', () => {
+  const types = ['Cargo', 'Tanker', 'Fishing', '', 'Unknown', '71', '35', 'MILITARY', ' military '];
+  const records = types.map((type, i) => makeRecord({
+    mmsi: String(100 + i), name: `SHIP ${i}`, type, visible: true,
+  }));
+  try {
+    _setVesselStateForTest({ records, billboardCollection: { show: true }, selectedRecord: records[0] });
+    const objects = aisLiveVesselsLayer.getDetectableObjects();
+    assert.equal(objects.length, records.length, 'all ship markers remain detectable');
+    const byId = new Map(objects.map((object) => [object.sourceId, object]));
+    for (const [i, record] of records.entries()) {
+      const object = byId.get(record.id);
+      assert.equal(object.suppressLabel, i < 6, `${types[i] || 'unclassified'} name policy`);
+      assert.equal(
+        object.skipLabel,
+        record === records[0],
+        'only selection uses the tracked-card/large-bracket path',
+      );
+    }
+    // Switching selection must not make the previous civilian name ambient.
+    _setVesselStateForTest({ records, billboardCollection: { show: true }, selectedRecord: records[1] });
+    const after = new Map(
+      aisLiveVesselsLayer.getDetectableObjects().map((object) => [object.sourceId, object]),
+    );
+    assert.equal(after.get(records[0].id).suppressLabel, true);
+    assert.equal(after.get(records[0].id).skipLabel, false);
+    assert.equal(after.get(records[1].id).skipLabel, true);
+  } finally {
+    _setVesselStateForTest({ enabled: false });
+  }
+});
+
+test('vessel details publish only for the selected vessel and clear on deselection', () => {
+  const calls = [];
+  const host = {
+    setEntries(sourceId, entries, options) {
+      calls.push({ op: 'set', sourceId, entries, options });
+    },
+    setVisible(sourceId, visible) {
+      calls.push({ op: 'visible', sourceId, visible });
+    },
+    clearSource(sourceId) {
+      calls.push({ op: 'clear', sourceId });
+    },
+  };
+  const first = makeRecord({ mmsi: '100', name: 'FIRST VESSEL' });
+  const second = makeRecord({ mmsi: '200', name: 'SECOND VESSEL' });
+  const viewer = {
+    get canvas() {
+      return this.scene?.canvas;
+    },
+    scene: { canvas: { clientWidth: 1600, clientHeight: 900 } },
+  };
+  useVesselHost(host);
+  const publish = (selectedRecord = null) => {
+    calls.length = 0;
+    _setVesselStateForTest({ viewer, records: [first, second], selectedRecord });
+    parts.rendering.updateClusteredLabels();
+    return calls.find(({ op }) => op === 'set')?.entries ?? [];
+  };
+  try {
+    assert.deepEqual(publish(), [], 'loaded vessels have icons but no ambient details');
+    const selected = publish(first);
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0].id, 'vessel:100');
+    assert.equal(selected[0].title, first.name);
+    assert.equal(selected[0].protected, true);
+    assert.ok(selected[0].details.some((line) => line.includes('MMSI 100')));
+    assert.deepEqual(
+      publish(second).map((entry) => entry.id),
+      ['vessel:200'],
+      'switching selection replaces the old detail card',
+    );
+    assert.deepEqual(
+      publish(),
+      [],
+      'deselecting removes details instead of restoring ambient cards',
+    );
+  } finally {
+    _setVesselStateForTest({ enabled: false });
+    useVesselHost();
+  }
+});
+
 test('vessel real layer lifecycle publishes protected selection and leaves no stale host cards', () => {
   const calls = [];
   const host = {

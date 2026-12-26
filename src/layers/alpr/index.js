@@ -1,5 +1,8 @@
 import { isFollowing } from '../../data/followed.js';
-import { createUnavailableRetry } from '../../data/unavailableRetry.js';
+import {
+  createUnavailableRetry,
+  unavailableRetryDelayMs,
+} from '../../data/unavailableRetry.js';
 import { isUnavailableCapability } from '../../sources/capability.js';
 import {
   cameraOf,
@@ -114,6 +117,7 @@ export function createAlprCamerasLayer({
     stale: false,
     /** Whether the query hit QUERY_LIMIT — the view likely holds more cameras than shown. */
     saturated: false,
+    partialSources: false,
     /** Whether a tile of the last load was refused or failed. */
     partial: false,
     /** When the provider hold last reported ends (ms); 0 when none. */
@@ -226,6 +230,8 @@ export function createAlprCamerasLayer({
         state.lastQueryZoom >= detailZoom - 1) &&
       state.lastUpdate &&
       Date.now() - state.lastUpdate < QUERY_REUSE_MS &&
+      (!state.partialSources ||
+        Date.now() - state.lastUpdate < unavailableRetryDelayMs(0)) &&
       !state.stale &&
       state.status !== 'unavailable',
     );
@@ -337,6 +343,7 @@ export function createAlprCamerasLayer({
       state.pendingQueryBox = null;
       state.loading = false;
       state.retrying = false;
+      state.partialSources = false;
       retry.clear();
       renderRecords();
       setAlprStatus('zoom-in');
@@ -390,6 +397,7 @@ export function createAlprCamerasLayer({
         state.records = [];
         state.recordById.clear();
         state.noCoverage = false;
+        state.partialSources = false;
         state.lastQueryBox = null;
         state.lastQueryZoom = null;
         state.partial = false;
@@ -411,6 +419,7 @@ export function createAlprCamerasLayer({
       )
         return;
       state.noCoverage = snapshot.noCoverage === true;
+      state.partialSources = snapshot.partialSources === true;
       state.records = records;
       state.recordById = new Map(records.map((r) => [r.id, r]));
       state.lastUpdate = Date.now();
@@ -436,6 +445,7 @@ export function createAlprCamerasLayer({
       // hit the cap must still warn about coverage, not just about freshness.
       renderRecords();
       setAlprStatus(state.markers.size ? (stale ? 'stale' : 'ready') : 'empty');
+      if (state.partialSources && !waitMs) retry.schedule();
     } catch (error) {
       if (
         error?.name === 'AbortError' ||
@@ -620,6 +630,7 @@ export function createAlprCamerasLayer({
       state.status = 'idle';
       state.stale = false;
       state.saturated = false;
+      state.partialSources = false;
       state.partial = false;
       state.viewer = null;
     },
@@ -653,6 +664,11 @@ export function createAlprCamerasLayer({
                 ),
           },
         ],
+        info: state.partialSources
+          ? t(
+              'Some camera sources are unavailable; showing available locations',
+            )
+          : null,
       };
     },
     /** List cities in wide views and loaded cameras in detail views. */
@@ -841,7 +857,9 @@ export function createAlprCamerasLayer({
         // A copy the proxy served past its life carries no time of its own,
         // and lastUpdate is when it arrived: its age is unknown (Cached).
         ...(state.stale && { dataAt: null }),
-        saturated: state.saturated || state.renderSaturated,
+        saturated:
+          state.saturated || state.renderSaturated || state.partialSources,
+        partialSources: state.partialSources,
         partial: state.partial,
         renderRevision: state.renderRevision,
         onScreen: state.onScreen ?? null,
@@ -917,4 +935,9 @@ export {
   QUERY_SNAP_DEGREES,
   QUERY_REUSE_MS,
 } from './policy.js';
-export { createOverpassAlprSource, createAlprTileSource } from './source.js';
+export {
+  createOverpassAlprSource,
+  createAlprTileSource,
+  createDeflockAlprSource,
+  createCombinedAlprSource,
+} from './source.js';

@@ -1,0 +1,27 @@
+{
+  "id": "pa-ems",
+  "kind": "provider",
+  "family": "events",
+  "title": "Pennsylvania County EMS",
+  "provider": "PA counties",
+  "description": "Active county incident coverage across Pennsylvania, through the combined public WebCAD and dispatch-page feeds already wired in this build.",
+  "icon": "🚑",
+  "maintainer": "github:dylanmaniatakes",
+  "coverage": { "countries": ["US"], "bbox": [-80.52, 39.72, -74.69, 42.51] },
+  "source": {
+    "format": "app-layer",
+    "url": "https://www.chesco.org/3963/WebCad-Active-Incidents"
+  },
+  "layer": { "id": "chester-county-ems" },
+  "licence": {
+    "name": "Public-safety records — see publishers' terms",
+    "url": "https://www.chesco.org/3963/WebCad-Active-Incidents",
+    "operatorOptIn": true
+  },
+  "attribution": {
+    "text": "Pennsylvania public-county incident feeds",
+    "url": "https://www.chesco.org/3963/WebCad-Active-Incidents"
+  },
+  "status": "community",
+  "reviewed": "2026-11-14"
+}

@@ -370,13 +370,13 @@ try {
       assert.equal(strip.label, 'Data Library at a glance');
       // Counted from the shipped catalog, so a new entry does not break this.
       const kinds = await page.evaluate(() => {
-        const counts = { dataset: 0, tiles: 0, pack: 0 };
+        const counts = { dataset: 0, tiles: 0, provider: 0, pack: 0 };
         for (const { entry } of window.__gevDataLibrary.library.list())
           counts[entry.kind] += 1;
         return counts;
       });
       assert.deepEqual(strip.entries, [
-        String(kinds.dataset + kinds.tiles + kinds.pack),
+        String(kinds.dataset + kinds.tiles + kinds.provider + kinds.pack),
         `${kinds.dataset} datasets · ${kinds.tiles} tile layers · ${kinds.pack} packs`,
       ]);
       assert.deepEqual(strip.added, ['4', '4 on the map']);

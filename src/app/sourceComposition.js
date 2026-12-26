@@ -20,8 +20,10 @@ export const CATALOG_SOURCE_CONTRACTS = Object.freeze({
   // keeps its current classification.
   military: contract(['military'], ['getSnapshot']),
   vessels: contract(['ais-live-vessels'], ['getSnapshot']),
-  cctv: contract(['cctv'], CCTV_SOURCE_METHODS),
+  cctv: contract(['cctv', 'penndot-traffic-cams'], CCTV_SOURCE_METHODS),
   radio: contract(['radio'], ['getDirectory', 'recordClick']),
+  'hf-propagation': contract(['hf-propagation'], ['getSnapshot']),
+  'vhf-propagation': contract(['vhf-propagation'], ['getSnapshot']),
   traffic: contract(
     ['traffic'],
     [
@@ -42,6 +44,7 @@ export const CATALOG_SOURCE_CONTRACTS = Object.freeze({
   ),
   satellites: contract(['satellites'], ['readGroup']),
   launches: contract(['rocket-launches'], ['getLaunches', 'getActiveTle']),
+  'starship-live': contract(['starship-live'], ['getSnapshot']),
   alpr: contract(['alpr-cameras'], ['fetch']),
   firms: contract(['local-firms'], ['getSnapshot']),
   wind: contract(['wind'], ['getSnapshot']),
@@ -50,6 +53,7 @@ export const CATALOG_SOURCE_CONTRACTS = Object.freeze({
     ['getSnapshot'],
   ),
   cyclones: contract(['weather-cyclones'], ['getSnapshot']),
+  'chester-county-ems': contract(['chester-county-ems'], ['getSnapshot']),
   earthquakes: contract(['earthquakes'], ['getSnapshot']),
   'fire-perimeters': contract(['fire-perimeters'], ['getSnapshot']),
   'air-quality': contract(['air-quality'], ['getSnapshot']),

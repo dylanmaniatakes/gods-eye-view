@@ -110,6 +110,8 @@ export class DisplayBindings {
       }),
       setSharpenIntensity: visual((pct) => this._setSharpenIntensity(pct)),
       setHudLayout: visual((value) => this._setHudVariant(value)),
+      setDisplayAccent: (id, customColor) =>
+        this._setDisplayAccent(id, customColor),
       toggleCleanView: () => this.toggleCleanView(),
       exitCleanView: () => this.toggleCleanView(false),
       setDensity: visual((value) => {
@@ -138,7 +140,18 @@ export class DisplayBindings {
         }
       },
       toggleHud,
-      toggleSonar: visual(() => this._setCyberSonarEnabled()),
+      toggleSonar: visual(() => {
+        const enabled = this._setCyberSonarEnabled();
+        // The sweep lives in the HUD. Enabling it must also reveal its host
+        // instead of leaving an ON control with no visible effect.
+        if (enabled && !this.hud.visible) {
+          if (typeof this.hud.toggle === 'function') {
+            this.hud.toggle();
+            this._updateHudButtonState();
+            this._syncShareState();
+          }
+        }
+      }),
       setHudStyle: (value) => this._setHudStyle(value),
       setSonarRings: (value) => this._setCyberSonarSetting('rings', value),
       setSonarRange: (value) => this._setCyberSonarSetting('range', value),

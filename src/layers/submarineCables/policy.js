@@ -98,6 +98,10 @@ export const CABLE_GROUND_FALLBACK_COOLDOWN_MS = 60_000;
  * names the map pins have always honoured.
  */
 
+export const CABLE_GLOBE_STACK_IDS = Object.freeze(
+  new Set(['bing-aerial', 'bing-labels', 'esri-imagery', 'esri-hybrid', 'osm']),
+);
+
 export const CABLE_PIN_SIZES = Object.freeze({
   small: 24,
   medium: 48,

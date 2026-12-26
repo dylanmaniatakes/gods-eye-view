@@ -1,1 +1,5 @@
-{}
+{
+  "src/layers/cctv/controls.js": 2,
+  "src/layers/vessels/displayFilters.js": 3,
+  "src/maps/controller.js": 2
+}

@@ -1,0 +1,498 @@
+import * as Cesium from 'cesium';
+import { msg, t } from '../../i18n/index.js';
+import { isPointerFree } from '../../data/inputOwnership.js';
+import { inputFor } from '../../input/dispatcher.js';
+import { drawOf, rendererOf } from '../../render/rendererOf.js';
+
+const TRAIL_LIMIT = 240;
+/**
+ * A live Starship telemetry layer driven by SpaceX's public webcast feed.
+ * The feed currently reports the ship; a booster key will render automatically
+ * if SpaceX publishes one in a later flight.
+ */
+export function createStarshipLiveLayer({ source, services = {} }) {
+  if (typeof source?.getSnapshot !== 'function')
+    throw new TypeError('Starship Live requires a snapshot source');
+
+  let viewer = null;
+  let iconSet = null;
+  let trailSet = null;
+  let instances = 0;
+  let enabled = false;
+  let destroyed = false;
+  let loading = false;
+  let error = null;
+  let snapshot = null;
+  let request = null;
+  let listener = null;
+  let selectedId = null;
+  let clickHandler = null;
+  const contextServices = services.context || {};
+  const pickingServices = services.picking || {};
+  const positions = new Map();
+  const lastSpeedMps = new Map();
+  const trails = new Map();
+  const iconCache = new Map();
+
+  const notify = () => listener?.();
+  const selected = () =>
+    snapshot?.vehicles.find((vehicle) => vehicle.id === selectedId) || null;
+
+  function registerVehicleContext(vehicle, entity) {
+    if (
+      !vehicle ||
+      !entity ||
+      typeof contextServices.registerEntityContext !== 'function'
+    )
+      return null;
+    try {
+      return contextServices.registerEntityContext(entity, {
+        id: `starship-live:${vehicle.id}`,
+        layerId: 'starship-live',
+        layerName: 'Starship Live',
+        source: 'SpaceX · stardash.live',
+        label: vehicle.name,
+        latitude: vehicle.lat,
+        longitude: vehicle.lon,
+        properties: {
+          vehicleId: vehicle.id,
+          name: vehicle.name,
+          altitudeM: vehicle.alt,
+          altitudeDisplay: formatAltitude(vehicle.alt),
+          speedKph: vehicle.speed * 3.6,
+          headingDeg: vehicle.heading,
+          positionAt: vehicle.positionAt,
+          source: 'SpaceX · stardash.live',
+        },
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  function selectVehicle(id, { focus = true } = {}) {
+    if (!snapshot?.vehicles.some((vehicle) => vehicle.id === id)) return false;
+    selectedId = id;
+    if (focus && typeof contextServices.focusOn === 'function') {
+      try {
+        contextServices.focusOn({ layerId: 'starship-live', id });
+      } catch {
+        /* focus is best-effort */
+      }
+    }
+    notify();
+    return true;
+  }
+
+  function installClickHandler() {
+    if (clickHandler) return;
+    try {
+      clickHandler = inputFor(viewer).onClick((event) => {
+        if (!enabled || destroyed || !isPointerFree()) return;
+        const pickedId = event.id;
+        if (!pickedId?.startsWith('starship-live:')) return;
+        const vehicleId = pickedId.slice('starship-live:'.length);
+        selectVehicle(vehicleId);
+      });
+    } catch {
+      clickHandler = null;
+    }
+  }
+
+  function removeClickHandler() {
+    if (!clickHandler) return;
+    clickHandler();
+    clickHandler = null;
+  }
+
+  function vehicleIcon(id) {
+    const color = /booster/i.test(id) ? '#ff9f43' : '#00ffff';
+    const key = `starship:${color}`;
+    if (iconCache.has(key)) return iconCache.get(key);
+    const height = /booster/i.test(id) ? 22 : 32;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g transform="translate(16,16)"><path d="M0,-${height / 2} L4,-4 L4,6 L8,10 L4,8 L4,12 L-4,12 L-4,8 L-8,10 L-4,6 L-4,-4 Z" fill="${color}" fill-opacity="0.86" stroke="#ffffff" stroke-width="1" stroke-linejoin="round"/></g></svg>`;
+    const icon = 'data:image/svg+xml;base64,' + btoa(svg);
+    iconCache.set(key, icon);
+    return icon;
+  }
+
+  function ensureSets() {
+    if (iconSet || !viewer) return;
+    try {
+      const draw = drawOf(viewer);
+      const base = `starship-live:${++instances}`;
+      iconSet = draw.icons({ id: `${base}:vehicles`, show: enabled });
+      trailSet = draw.lines({ id: `${base}:trails`, show: enabled });
+    } catch {
+      iconSet = null;
+      trailSet = null;
+    }
+  }
+
+  function vehicleTrailColor(id) {
+    return /booster/i.test(id)
+      ? [1, 159 / 255, 67 / 255, 0.65]
+      : [0, 1, 1, 0.65];
+  }
+
+  function forgetVehicle(id) {
+    positions.delete(id);
+    lastSpeedMps.delete(id);
+    trails.delete(id);
+    if (selectedId === id) selectedId = null;
+  }
+
+  function reconcile(nextSnapshot) {
+    if (!enabled || destroyed) return;
+    if (!nextSnapshot.vehicles.length) clearScene();
+
+    const nextIds = new Set(nextSnapshot.vehicles.map((vehicle) => vehicle.id));
+    for (const id of [...trails.keys()])
+      if (!nextIds.has(id)) forgetVehicle(id);
+
+    const icons = [];
+    const lines = [];
+    for (const vehicle of nextSnapshot.vehicles) {
+      const position = Cesium.Cartesian3.fromDegrees(
+        vehicle.lon,
+        vehicle.lat,
+        vehicle.alt,
+      );
+      if (Number.isFinite(vehicle.speed) && vehicle.speed > 0) {
+        lastSpeedMps.set(vehicle.id, vehicle.speed);
+      } else if (lastSpeedMps.has(vehicle.id)) {
+        vehicle.speed = lastSpeedMps.get(vehicle.id);
+      }
+      positions.set(vehicle.id, position);
+      let trail = trails.get(vehicle.id);
+      if (!trail) {
+        trail = [];
+        trails.set(vehicle.id, trail);
+      }
+      const previous = trail.at(-1);
+      if (!previous || !Cesium.Cartesian3.equals(previous, position)) {
+        trail.push(position);
+        if (trail.length > TRAIL_LIMIT) trail.shift();
+      }
+      icons.push({
+        id: `starship-live:${vehicle.id}`,
+        pos: { x: position.x, y: position.y, z: position.z },
+        image: vehicleIcon(vehicle.id),
+        size: [32, 32],
+        anchor: 'bottom',
+        disableDepthTest: Number.POSITIVE_INFINITY,
+      });
+      if (trail.length >= 2)
+        lines.push({
+          id: `starship-live:${vehicle.id}:trail`,
+          positions: trail.map((point) => ({
+            x: point.x,
+            y: point.y,
+            z: point.z,
+          })),
+          widthPx: 2,
+          mode: '3d',
+          style: { kind: 'solid', color: vehicleTrailColor(vehicle.id) },
+        });
+      registerVehicleContext(vehicle, null);
+    }
+    if (iconSet) iconSet.set(icons);
+    if (trailSet) trailSet.set(lines);
+
+    snapshot = nextSnapshot;
+  }
+
+  function clearScene() {
+    iconSet?.clear();
+    trailSet?.clear();
+    for (const id of [...trails.keys()]) forgetVehicle(id);
+  }
+
+  function formatAltitude(altitudeM) {
+    if (!Number.isFinite(altitudeM)) return t('Unavailable');
+    return altitudeM >= 1000
+      ? `${(altitudeM / 1000).toFixed(altitudeM >= 10000 ? 0 : 1)} km`
+      : `${altitudeM.toFixed(0)} m`;
+  }
+
+  function formatSpeedKph(speedMps) {
+    if (!Number.isFinite(speedMps)) return t('Unavailable');
+    return `${(speedMps * 3.6).toFixed(0)} km/h`;
+  }
+
+  const layer = {
+    id: 'starship-live',
+    name: 'Starship Live',
+    icon: '⇧',
+    source: 'SpaceX · stardash.live',
+    updateInterval: 1000,
+
+    init(nextViewer) {
+      viewer = nextViewer;
+      if (typeof pickingServices.registerPickOwner === 'function')
+        pickingServices.registerPickOwner('starship-live', (id) =>
+          String(id).startsWith('starship-live:'),
+        );
+      installClickHandler();
+    },
+
+    enable() {
+      if (destroyed || enabled) return false;
+      enabled = true;
+      ensureSets();
+      if (iconSet) iconSet.show = true;
+      if (trailSet) trailSet.show = true;
+      installClickHandler();
+      loading = true;
+      notify();
+      return true;
+    },
+
+    disable() {
+      enabled = false;
+      request?.abort();
+      request = null;
+      loading = false;
+      error = null;
+      snapshot = null;
+      selectedId = null;
+      clearScene();
+      if (
+        typeof contextServices.clearSelectedEntityContextForLayer === 'function'
+      ) {
+        try {
+          contextServices.clearSelectedEntityContextForLayer('starship-live');
+        } catch {
+          /* inspection teardown is best-effort */
+        }
+      }
+      if (typeof contextServices.removeEntityContextsForLayer === 'function') {
+        try {
+          contextServices.removeEntityContextsForLayer('starship-live');
+        } catch {
+          /* inspection teardown is best-effort */
+        }
+      }
+      removeClickHandler();
+      if (iconSet) iconSet.show = false;
+      if (trailSet) trailSet.show = false;
+      notify();
+    },
+
+    async update(_viewer, { signal } = {}) {
+      if (!enabled || destroyed) return false;
+      request?.abort();
+      const controller = new AbortController();
+      if (signal?.aborted) controller.abort(signal.reason);
+      request = controller;
+      const abort = () => controller.abort(signal.reason);
+      signal?.addEventListener('abort', abort, { once: true });
+      loading = true;
+      notify();
+      try {
+        signal?.throwIfAborted();
+        const nextSnapshot = await source.getSnapshot({
+          signal: controller.signal,
+        });
+        if (!enabled || controller.signal.aborted || request !== controller)
+          return false;
+        error = null;
+        reconcile(nextSnapshot);
+        if (viewer) rendererOf(viewer)?.frame?.requestRender?.('layer');
+        return true;
+      } catch (cause) {
+        if (controller.signal.aborted || request !== controller) return false;
+        error = cause?.message || msg('Starship telemetry unavailable');
+        return true;
+      } finally {
+        signal?.removeEventListener('abort', abort);
+        if (request === controller) {
+          request = null;
+          loading = false;
+          notify();
+        }
+      }
+    },
+
+    setParams(params = {}) {
+      if (!enabled || destroyed) return;
+      const id = typeof params.vehicleId === 'string' ? params.vehicleId : null;
+      if (params.clear === true || id === null) {
+        selectedId = null;
+        clearScene();
+        if (
+          typeof contextServices.clearSelectedEntityContextForLayer ===
+          'function'
+        ) {
+          try {
+            contextServices.clearSelectedEntityContextForLayer('starship-live');
+          } catch {
+            /* clearing inspection is best-effort */
+          }
+        }
+      } else {
+        selectVehicle(id, { focus: params.focus !== false });
+      }
+      notify();
+    },
+
+    getInspectionInfo() {
+      const vehicle = selected();
+      if (!vehicle) return null;
+      return {
+        id: vehicle.id,
+        label: vehicle.name,
+        latitude: vehicle.lat,
+        longitude: vehicle.lon,
+        altitudeM: vehicle.alt,
+        altitude: vehicle.alt,
+        altitudeDisplay: formatAltitude(vehicle.alt),
+        speed: vehicle.speed * 3.6,
+        heading: vehicle.heading,
+        source: 'SpaceX · stardash.live',
+        properties: {
+          vehicleId: vehicle.id,
+          name: vehicle.name,
+          altitudeM: vehicle.alt,
+          altitudeDisplay: formatAltitude(vehicle.alt),
+          speedMps: vehicle.speed,
+          speedKph: vehicle.speed * 3.6,
+          headingDeg: vehicle.heading,
+          positionAt: vehicle.positionAt,
+          source: 'SpaceX · stardash.live',
+        },
+      };
+    },
+
+    getSelectedInfo() {
+      return layer.getInspectionInfo();
+    },
+
+    getRowControls() {
+      const vehicle = selected();
+      const count = snapshot?.vehicles.length || 0;
+      const status = error
+        ? t('Unavailable')
+        : loading
+          ? t('Loading...')
+          : count
+            ? t('LIVE')
+            : t(msg('No active Starship telemetry'));
+
+      const detail = vehicle
+        ? t(
+            msg(
+              '{name} · Altitude {altitude} · Speed {speed} · Heading {heading}°',
+            ),
+            {
+              name: vehicle.name,
+              altitude: formatAltitude(vehicle.alt),
+              speed: formatSpeedKph(vehicle.speed),
+              heading: vehicle.heading.toFixed(0),
+            },
+          )
+        : count
+          ? t(msg('{count} vehicles'), { count })
+          : t(msg('No active Starship telemetry'));
+
+      return {
+        readout: true,
+        summary: {
+          label: t(msg('Starship Live')),
+          coverage: t(msg('SpaceX public telemetry')),
+          compact: vehicle ? detail : status,
+          actions: [],
+          settings: [],
+          lines: vehicle
+            ? [
+                { id: 'position', text: t('LIVE'), muted: true },
+                {
+                  id: 'telemetry',
+                  text: t(
+                    msg(
+                      'Altitude {altitude} · Speed {speed} · Heading {heading}°',
+                    ),
+                    {
+                      altitude: formatAltitude(vehicle.alt),
+                      speed: formatSpeedKph(vehicle.speed),
+                      heading: vehicle.heading.toFixed(0),
+                    },
+                  ),
+                },
+              ]
+            : [],
+          detail,
+          status,
+          units: 'km/h',
+        },
+        list: {
+          ariaLabel: t(msg('Starship Live vehicles')),
+          items: (snapshot?.vehicles || []).map((item) => ({
+            id: item.id,
+            ordinal: 0,
+            lead: /booster/i.test(item.id) ? t(msg('Booster')) : t(msg('Ship')),
+            text: item.name,
+            active: item.id === selectedId,
+            params: { vehicleId: item.id },
+          })),
+        },
+        chips: [],
+        legendCategorical: true,
+        legend: [
+          { label: t(msg('Ship')), color: '#00ffff' },
+          { label: t(msg('Booster')), color: '#ff9f43' },
+        ],
+        info: `\n${status}\n${detail}\n${t(msg('SpaceX public telemetry'))}`,
+        infoTitle: t(
+          msg(
+            'Live Starship telemetry from the public SpaceX webcast feed. Select a vehicle to follow it. A booster marker appears only if SpaceX publishes booster telemetry.',
+          ),
+        ),
+      };
+    },
+
+    getStats() {
+      return {
+        count: snapshot?.vehicles.length || 0,
+        countLabel: snapshot?.active
+          ? undefined
+          : t(msg('No active Starship telemetry')),
+        lastUpdate: snapshot?.fetchedAt || null,
+        loading,
+        error,
+        stale: false,
+        source: 'SpaceX · stardash.live',
+        empty: !snapshot?.active,
+      };
+    },
+
+    getDiagnostics() {
+      return {
+        enabled,
+        loading,
+        selectedId,
+        entityCount: snapshot?.vehicles.length || 0,
+        tracked: null,
+      };
+    },
+
+    destroy() {
+      if (destroyed) return;
+      layer.disable();
+      destroyed = true;
+      removeClickHandler();
+      if (typeof pickingServices.unregisterPickOwner === 'function')
+        pickingServices.unregisterPickOwner('starship-live');
+      iconSet?.dispose();
+      trailSet?.dispose();
+      iconSet = null;
+      trailSet = null;
+      viewer = null;
+      listener = null;
+    },
+  };
+
+  return layer;
+}
+
+export const STARSHIP_LAYER_NAME = msg('Starship Live');

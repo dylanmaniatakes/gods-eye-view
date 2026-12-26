@@ -1,0 +1,26 @@
+{
+  "id": "starship-live",
+  "kind": "provider",
+  "family": "movement",
+  "title": "Starship Live",
+  "provider": "SpaceX",
+  "description": "Live public Starship and booster telemetry from SpaceX's launch stream, drawn through the app's Starship provider.",
+  "icon": "🚀",
+  "maintainer": "github:dylanmaniatakes",
+  "coverage": { "global": true },
+  "source": {
+    "format": "app-layer",
+    "url": "https://stardash.live/"
+  },
+  "layer": { "id": "starship-live" },
+  "licence": {
+    "name": "Public mission telemetry (runtime use)",
+    "url": "https://www.spacex.com/"
+  },
+  "attribution": {
+    "text": "SpaceX public telemetry via stardash.live mirror",
+    "url": "https://stardash.live/"
+  },
+  "status": "community",
+  "reviewed": "2026-11-14"
+}

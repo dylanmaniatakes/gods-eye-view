@@ -85,6 +85,12 @@ export function createDataLibrary({
   if (!dataManager?.registerLibraryLayer)
     throw new TypeError('A sealed layer manager is required');
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  // Provider entries reuse the sealed core layer; other entries get the
+  // normal `lib-` namespace.
+  const layerIdFor = (id) => {
+    const entry = byId.get(id);
+    return entry?.kind === 'provider' ? entry.layer.id : libraryLayerId(id);
+  };
   const switchable = new Set(
     entries.filter(({ kind }) => kind !== 'pack').map(({ id }) => id),
   );
@@ -176,10 +182,15 @@ export function createDataLibrary({
   }
 
   function isRegistered(id) {
-    return dataManager.layers.has(libraryLayerId(id));
+    return dataManager.layers.has(layerIdFor(id));
   }
 
   function register(entry) {
+    if (entry.kind === 'provider') {
+      const module = dataManager.layers.get(layerIdFor(entry.id))?.module;
+      if (module) module.libraryEntryId = entry.id;
+      return Boolean(module);
+    }
     if (isRegistered(entry.id)) return true;
     try {
       dataManager.registerLibraryLayer(createLayer(entry));
@@ -194,9 +205,15 @@ export function createDataLibrary({
     return switchable.has(id) && availability.get(id)?.available === true;
   }
 
+  const providerByLayerId = new Map(
+    entries
+      .filter(({ kind }) => kind === 'provider')
+      .map(({ id, layer }) => [layer.id, id]),
+  );
   const unsubscribeManager = dataManager.subscribe?.((change) => {
     if (change?.type !== 'visibility') return;
-    const id = libraryEntryIdOf(change.layerId);
+    const id =
+      libraryEntryIdOf(change.layerId) ?? providerByLayerId.get(change.layerId);
     if (!id || !selection.added.includes(id)) return;
     // Like core layer state: only explicit choices are remembered, never a
     // Context session's temporary changes or a restore.
@@ -273,8 +290,19 @@ export function createDataLibrary({
     // Entries a share made room for leave with their layers.
     for (const id of before) {
       if (selection.added.includes(id) || !isRegistered(id)) continue;
+      if (byId.get(id)?.kind === 'provider') {
+        const module = dataManager.layers.get(layerIdFor(id))?.module;
+        if (module) delete module.libraryEntryId;
+        if (dataManager.isEnabled?.(layerIdFor(id)))
+          dataManager
+            .setEnabled(layerIdFor(id), false, { origin })
+            .catch((error) =>
+              console.warn(`[Library] ${id} disable failed:`, error),
+            );
+        continue;
+      }
       dataManager
-        .unregisterLibraryLayer(libraryLayerId(id))
+        .unregisterLibraryLayer(layerIdFor(id))
         .catch((error) =>
           console.warn(`[Library] ${id} could not be removed:`, error),
         );
@@ -285,7 +313,7 @@ export function createDataLibrary({
       const wanted = selection.on.includes(id);
       if (wanted && !register(entry)) continue;
       if (!isRegistered(id)) continue;
-      const layerId = libraryLayerId(id);
+      const layerId = layerIdFor(id);
       // Compare with the newest request, not settled state: a layer still
       // switching on for an earlier share must be switched off by this one.
       const current =
@@ -426,7 +454,7 @@ export function createDataLibrary({
         on: selection.on,
       };
       persist();
-      await dataManager.setEnabled(libraryLayerId(id), true, {
+      await dataManager.setEnabled(layerIdFor(id), true, {
         origin: 'user',
       });
       return true;
@@ -451,13 +479,20 @@ export function createDataLibrary({
     const work = (async () => {
       // A layer that would not tear down is still there: keep it in the
       // library so its row, Remove and Remove all still reach it.
-      if (
+      if (byId.get(id)?.kind === 'provider') {
+        const module = dataManager.layers.get(layerIdFor(id))?.module;
+        if (module) delete module.libraryEntryId;
+        if (dataManager.isEnabled?.(layerIdFor(id)))
+          await dataManager.setEnabled(layerIdFor(id), false, {
+            origin: 'user',
+          });
+      } else if (
         isRegistered(id) &&
-        !(await dataManager.unregisterLibraryLayer(libraryLayerId(id)))
+        !(await dataManager.unregisterLibraryLayer(layerIdFor(id)))
       ) {
         // Switched off before teardown failed: it is no longer on, so the
         // link and what is remembered must not say it is.
-        if (!dataManager.isEnabled?.(libraryLayerId(id))) {
+        if (!dataManager.isEnabled?.(layerIdFor(id))) {
           selection = {
             ...selection,
             on: selection.on.filter((other) => other !== id),
@@ -500,7 +535,7 @@ export function createDataLibrary({
   /** The area an added entry's layer covers, or null. */
   function extentOf(id) {
     return (
-      dataManager.layers.get(libraryLayerId(id))?.module?.getExtent?.() ?? null
+      dataManager.layers.get(layerIdFor(id))?.module?.getExtent?.() ?? null
     );
   }
 
@@ -514,7 +549,7 @@ export function createDataLibrary({
   async function zoom(id) {
     if (destroyed || typeof zoomTo !== 'function' || !isRegistered(id))
       return false;
-    const layerId = libraryLayerId(id);
+    const layerId = layerIdFor(id);
     if (!dataManager.isEnabled?.(layerId))
       await dataManager.setEnabled(layerId, true, { origin: 'user' });
     const extent = extentOf(id);
@@ -560,7 +595,7 @@ export function createDataLibrary({
    */
   function summary() {
     const rows = list();
-    const kinds = { dataset: 0, tiles: 0, pack: 0 };
+    const kinds = { dataset: 0, tiles: 0, provider: 0, pack: 0 };
     let features = 0;
     let featureLayers = 0;
     for (const row of rows) {

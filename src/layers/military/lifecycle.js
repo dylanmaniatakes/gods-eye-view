@@ -218,6 +218,7 @@ export function createLifecycle({
      * @param {object} viewer - The Cesium viewer instance
      */
     destroy(viewer) {
+      parts.display?.resetVisuals();
       flightState.timeline?.stop();
       flightState.lifetime.abort();
       parts.ingestion.abortAll();

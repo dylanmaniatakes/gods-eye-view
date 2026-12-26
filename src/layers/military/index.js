@@ -8,6 +8,7 @@ import { createIngestion } from './ingestion.js';
 import { createLifecycle } from './lifecycle.js';
 import { createTesting } from './testing.js';
 import { createQueries } from './queries.js';
+import { createAircraftDisplayFilters } from '../aircraft/displayFilters.js';
 import { createClockFollow } from './clockFollow.js';
 import {
   createSnapshotTimeline,
@@ -26,6 +27,7 @@ export function createMilitaryFlightLayer({
   const parts = {};
   const layer = {};
   const context = { flightState, services, parts, layer, resolveAsset };
+  parts.display = createAircraftDisplayFilters(context);
   parts.rendering = createRendering(context);
   parts.icons = createIcons(context);
   parts.motion = createMotion(context);
@@ -97,6 +99,7 @@ export function createMilitaryFlightLayer({
     layer,
     parts.queries.methods,
     parts.lifecycle.methods,
+    parts.display.methods,
     parts.ingestion.methods,
   );
   Object.defineProperty(layer, 'testing', { value: parts.testing });

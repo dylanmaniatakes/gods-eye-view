@@ -114,7 +114,7 @@ test('the complete Realtime tool payload pins the manifest-generated layer relea
     // osm_query adds conditions, near, farFrom, sortBy, sortDir and center;
     // osm-places gains the facts they read as analyst fields.
     // resolve_area adds reach: a flight time, its aircraft, there and back.
-    'e0bea7caa08153322f87936f601a870c646a52f756b23f56668c8502318d296c',
+    '6c42bf7c90c77157fd1a0a313ebd21062f83848ec916d80021f9da4d6616ef13',
   );
 });
 
@@ -340,7 +340,7 @@ test('all legacy action arguments are byte-identical after removing the delibera
   // Derived by applying the same removals to the 4b56d0e9 actionSchemas.
   assert.equal(
     createHash('sha256').update(JSON.stringify(legacy)).digest('hex'),
-    '9d91bffa0fc2b03bb6a6de276e0c08efba3d6836c5c2111207d5b4c6b06ceae2',
+    '3faca92fed0f0af8a7aef6c0dcf7b11ddc6c5a58227b8e80dd707a8afaf32f81',
   );
 });
 

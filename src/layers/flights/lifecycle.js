@@ -270,6 +270,7 @@ export function createLifecycle({
      * @param {object} viewer
      */
     destroy(viewer) {
+      parts.display?.resetVisuals();
       flightState.timeline.stop();
       flightState.lifetime.abort();
       flightState._enrich.reset();

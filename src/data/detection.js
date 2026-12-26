@@ -103,16 +103,19 @@ import {
   apertureFloorsSuspended,
   boxBudgetFor,
   bracketAlphaBand,
+  cameraLabelPolicy,
   canonicalizeDensity,
   deepSpaceSurfaceFactor,
   defaultDensityForProfile,
   detectionBracketAlphaAt,
   detectionHorizontalSector,
+  detectionLabelVisibleAtAltitude,
   flightBracketAlphaScale,
   flightCalloutCapFor,
   isSubordinatedFlightLayer,
   labelBudgetFor,
   layerWeightFor,
+  limitCameraLabelCandidates,
   normalizeAllocationStrategy,
   profileForDensity,
   unbudgetedGlyphAlphaFor,
@@ -8813,7 +8816,11 @@ function _drawOverlay(frame) {
           _paintRowNum[base + ROW_B] = sonarFactor;
         }
 
-        if (liveForRender) {
+        if (
+          liveForRender &&
+          !obj.suppressLabel &&
+          detectionLabelVisibleAtAltitude(obj.type, altitude)
+        ) {
           _priorityArgs[0] = layerWeightFor(layerId, altitude, flightSub);
           const priority = _semanticPriority(obj, isSpotMatchNonSolve);
           pass.placementBuildCount++;
@@ -9038,6 +9045,23 @@ function _drawOverlay(frame) {
   // (`calloutOcclusionRects`). If the active corner collides, dodge to a clear
   // alternate placement. Omitted rows enter the common fade and hold below.
   let blockedAnimatingCount = 0;
+  // Enforce the camera cap on every paint, including an old cohort fading out
+  // while a scroll crosses a policy boundary between solve ticks.
+  const cameraPolicy = cameraLabelPolicy(altitude);
+  const cameraAnchors = [];
+  const cameraAnchorAllowed = (x, y) => {
+    if (cameraAnchors.length >= cameraPolicy.limit) return false;
+    if (
+      cameraAnchors.some(
+        (other) =>
+          (x - other.screenX) ** 2 + (y - other.screenY) ** 2 <
+          cameraPolicy.spacingPx ** 2,
+      )
+    )
+      return false;
+    cameraAnchors.push({ screenX: x, screenY: y });
+    return true;
+  };
   _calloutCount = 0;
   const checkRect = _paintCheckRect;
   const rectHardBlocked = (rect, cand) => {
@@ -9124,6 +9148,8 @@ function _drawOverlay(frame) {
     for (let i = 0; i < renderEntries.length; i++) {
       const entry = renderEntries[i];
       const cand = entry.candidate;
+      if (cand.type === 'CAM' && !cameraAnchorAllowed(cand.screenX, cand.screenY))
+        continue;
       // Strict coherence invariant (`paintedCallouts ⊆ paintedBrackets`): never
       // emit a callout on a frame where its contact's bracket was not painted
       // (e.g. lost contact finished its 120 ms fade, stagger delay, or band 0).
@@ -9357,6 +9383,10 @@ function _drawOverlay(frame) {
     const sx = _glyphScreen.x;
     const sy = _glyphScreen.y;
     if (!_insideSensorAperture(sx, sy, width, height)) {
+      row.exitAlpha = 0;
+      continue;
+    }
+    if (box?.lastType === 'CAM' && !cameraAnchorAllowed(sx, sy)) {
       row.exitAlpha = 0;
       continue;
     }
@@ -10190,11 +10220,13 @@ function _solveOverlay(pass) {
     // In callouts-only mode, reserve slots for contacts eligible for text. A
     // contact that is not (it lost its callsign, say) but has a box stays in
     // the sweep, out of admission, so its box is seen where it is now and
-    // painted as between solves.
-    const candidate = !(
-      pass.calloutsOnly &&
-      (obj.skipLabel || (!obj.id && !obj.metric))
-    );
+    // painted as between solves. A contact whose label is suppressed, or a
+    // camera name above the camera policy ceiling, is never eligible for text
+    // at all (the fork's own policy, independent of density).
+    const candidate =
+      !obj.suppressLabel &&
+      detectionLabelVisibleAtAltitude(obj.type, pass.altitude) &&
+      !(pass.calloutsOnly && (obj.skipLabel || (!obj.id && !obj.metric)));
     if (!candidate && !state) continue;
 
     let layerIdx = -1;
@@ -10554,7 +10586,14 @@ function _solveOverlay(pass) {
   options.maxNewAdmissions = maxNewLabels;
   options.staggerStepMs = pass.isSettle ? MOTION_SETTLE_STAGGER_STEP_MS : 0;
   options.staggerCapMs = pass.isSettle ? MOTION_SETTLE_STAGGER_CAP_MS : 0;
-  _labelArbiter.solve(_solveCandidates, options);
+  _labelArbiter.solve(
+    limitCameraLabelCandidates(
+      _solveCandidates,
+      pass.altitude,
+      _labelArbiter.selectedKeys,
+    ),
+    options,
+  );
   if (
     pass.inSettleRamp &&
     (newBoxesAdmitted >= maxNewBoxes ||

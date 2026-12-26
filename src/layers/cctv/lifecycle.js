@@ -1,3 +1,4 @@
+import { cameraCategoryCounts, cameraIsEnabled } from './categories.js';
 import { heldCameraIds } from '../../data/heldCameras.js';
 import { fromDegrees } from '../../geo/ellipsoid.js';
 import { distance, dot } from '../../geo/vector.js';
@@ -261,6 +262,7 @@ export function createLifecycle({
     for (const record of layerState._records || [])
       if (record) record.probeToken = (record.probeToken || 0) + 1;
     layerState._records = [];
+    layerState._cameraCategoryCounts = { general: 0, penndot: 0 };
     layerState._catalogLoaded = false;
     layerState._recordById = new Map();
     layerState._cameraWalk = null;
@@ -455,7 +457,12 @@ export function createLifecycle({
         parts.rendering.addCameraIcon(record);
       }
 
-      layerState._count = layerState._records.length;
+      layerState._cameraCategoryCounts = cameraCategoryCounts(
+        layerState._records,
+      );
+      layerState._count = layerState._records.filter(({ camera }) =>
+        cameraIsEnabled(camera, layerState._cameraCategories),
+      ).length;
       layerState._catalogLoaded = true;
       layerState._releasedPositions = null;
       layerState._glowBucketCache = null;

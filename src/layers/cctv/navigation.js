@@ -1,3 +1,4 @@
+import { cameraIsEnabled } from './categories.js';
 import { cycleIndex } from '../../data/layerSteps.js';
 import { distance, toRadians } from '../../geo/vector.js';
 import { greatCircleKm } from '../../geoDistance.js';
@@ -46,6 +47,8 @@ export function createNavigation({
 
     let best = null;
     for (const record of layerState._records) {
+      if (!cameraIsEnabled(record.camera, layerState._cameraCategories))
+        continue;
       const distKm = greatCircleKm(
         { lat, lon },
         { lat: record.camera.lat, lon: record.camera.lon },
@@ -428,14 +431,18 @@ export function createNavigation({
     } else {
       if (viewChanged) nextId = nearestCameraIdToViewer();
       if (!nextId || nextId === layerState._activeCameraId) {
+        const records = layerState._records.filter(({ camera }) =>
+          cameraIsEnabled(camera, layerState._cameraCategories),
+        );
+        if (!records.length) return;
         const nextIdx = cycleIndex(
-          layerState._records.findIndex(
+          records.findIndex(
             (record) => record.camera.id === layerState._activeCameraId,
           ),
           1,
-          layerState._records.length,
+          records.length,
         );
-        nextId = layerState._records[nextIdx].camera.id;
+        nextId = records[nextIdx].camera.id;
       }
     }
     quietly(() => parts.selection.setActiveCamera(nextId));

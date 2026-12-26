@@ -122,6 +122,8 @@ export const SHARE_VIEW_ENUMS = Object.freeze({
     'bing-labels',
     'esri-imagery',
     'osm',
+    // Append only: existing compact share links encode these indexes.
+    'esri-hybrid',
   ]),
   // Removed layouts keep their index so old links decode: Operator opens in
   // Tactical. Cyber means Tactical with the Sonar style on; the app still

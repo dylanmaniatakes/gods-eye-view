@@ -236,8 +236,8 @@ function encode(state) {
 
 test('production registry is exact, canonical, and rejects incomplete contracts', async () => {
   assert.equal(validateLayerStateRegistry(), true);
-  assert.equal(REGISTERED_LAYER_IDS.length, 39);
-  assert.equal(new Set(REGISTERED_LAYER_IDS).size, 39);
+  assert.equal(REGISTERED_LAYER_IDS.length, 44);
+  assert.equal(new Set(REGISTERED_LAYER_IDS).size, 44);
   assert.ok(REGISTERED_LAYER_IDS.includes('transit'));
   assert.deepEqual(REGISTERED_LAYER_IDS, [...REGISTERED_LAYER_IDS].sort());
   assert.deepEqual(LEGACY_LAYER_STATE_TOKENS, {
@@ -277,8 +277,8 @@ test('production registry is exact, canonical, and rejects incomplete contracts'
     assert.equal(LAYER_STATE_TOKEN_RESERVATIONS[id], token);
   }
   // News holds 00, Shipwrecks 01 and Rail 02, the first pairs: the next token
-  // is 03.
-  assert.equal(nextLayerStateToken(), '03');
+  // is 08.
+  assert.equal(nextLayerStateToken(), '08');
   // The allocation rules below read the ledger before any of them took a pair.
   const beforeNews = { ...LAYER_STATE_TOKEN_RESERVATIONS };
   delete beforeNews.news;
@@ -641,6 +641,15 @@ test('Radio genre ids with spaces and ampersands round-trip through v2', () => {
     const decoded = decodeLayerStateParams(new URLSearchParams(encode(state)));
     assert.equal(decoded.options.radio.filter, filter);
   }
+});
+
+test('PennDOT can restore independently while retaining shared camera viewer settings', () => {
+  const decoded = decodeLayerStateParams(
+    new URLSearchParams('v=2&l=05&lo=05.c.v_05.p.0'),
+  );
+  assert.deepEqual(decoded.enabledLayerIds, ['penndot-traffic-cams']);
+  assert.equal(decoded.options.cctv.coverageMode, 'viewshed');
+  assert.equal(decoded.options.cctv.showProjection, false);
 });
 
 test('mirrored option owners decode into the owner owner-options bucket', () => {

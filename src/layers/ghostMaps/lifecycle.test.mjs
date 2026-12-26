@@ -534,6 +534,8 @@ test('unchanged cached products age out on the timer, clear selected cards and k
   const sets = liveSets();
   click('ghostmaps:cip:0:0');
   assert.equal(cards.at(-1).length, 1);
+  assert.match(layer.getInspectionInfo().label, /Expiring/);
+  assert.ok(Number.isFinite(layer.getInspectionInfo().latitude));
   at += 60_000;
   t.mock.timers.tick(60_000);
   assert.equal(layer.getStats().count, 1);
@@ -541,6 +543,7 @@ test('unchanged cached products age out on the timer, clear selected cards and k
   assert.equal(items().has('ghostmaps:cip:0:0'), false);
   assert.ok(items().has('ghostmaps:cip:1:0'));
   assert.deepEqual(cards.at(-1), []);
+  assert.equal(layer.getInspectionInfo(), null);
   await layer.update(viewer);
   assert.deepEqual(liveSets(), sets, 'same-version KMZ is not reloaded');
   click('ghostmaps:cip:1:0');
@@ -707,6 +710,61 @@ test('narrowing to a window the loaded data covers clears a failed wider reload'
   await ageChip(layer, 3).onClick();
   assert.equal(layer.getStats().error, null);
   assert.equal(layer.getStats().count, 1);
+});
+
+test('hiding S2 popups preserves the selected report, markers and inspection data across refreshes', async (t) => {
+  const { createSelectionPopupPreference } =
+    await import('../../data/selectionPopupPreference.js');
+  const popups = createSelectionPopupPreference({ storage: () => null });
+  const cards = [];
+  const { layer, viewer, items, click } = fixture(t, {
+    reports: [{ name: 'Report A' }, { name: 'Report B' }],
+    controls: {
+      selectionPopups: popups,
+      overlayHost: {
+        setEntries: (_id, entries) => cards.push(entries),
+        setVisible() {},
+      },
+      picking: {
+        resolvePickId: (picked) => picked,
+        clickCard: () => null,
+        registerPickOwner() {},
+        unregisterPickOwner() {},
+      },
+    },
+  });
+  await layer.update(viewer);
+  click('ghostmaps:cip:0:0');
+  const report = layer.getInspectionInfo();
+  assert.equal(cards.at(-1).length, 1);
+  popups.set(false);
+  assert.deepEqual(cards.at(-1), []);
+  assert.deepEqual(layer.getInspectionInfo(), report);
+  assert.equal(items().size, 2, 'markers stay painted while popups are hidden');
+  await layer.update(viewer);
+  assert.deepEqual(cards.at(-1), []);
+  assert.deepEqual(layer.getInspectionInfo(), report);
+  click('ghostmaps:cip:1:0');
+  assert.equal(layer.getInspectionInfo().label, 'Report B');
+  assert.deepEqual(
+    cards.at(-1),
+    [],
+    'another hidden-mode selection must not create a popup',
+  );
+  popups.set(true);
+  assert.equal(
+    cards.at(-1).length,
+    1,
+    'the existing selection reappears without a new click',
+  );
+  layer.disable();
+  const count = cards.length;
+  popups.set(false);
+  assert.equal(
+    cards.length,
+    count,
+    'disabled layers release preference listeners',
+  );
 });
 
 test("a click on a mission label over the open card never opens the card's link, and keeps the card open", async (t) => {

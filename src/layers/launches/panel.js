@@ -1,3 +1,4 @@
+import { selectionMovesCamera } from '../../data/selectionCameraPolicy.js';
 import { isFollowing } from '../../data/followed.js';
 import { fromDegrees, toCartographicRadians } from '../../geo/ellipsoid.js';
 import { PI_OVER_TWO } from '../../geo/vector.js';
@@ -110,6 +111,11 @@ export function resolveMissionRosterPreviewLaunch(launches, launchId) {
   return (
     (launches || []).find((candidate) => candidate.id === launchId) || null
   );
+}
+
+/** Selection moves the camera unless storage says inspect; no storage keeps focus. */
+function movesCameraOnSelection() {
+  return globalThis.localStorage == null || selectionMovesCamera();
 }
 
 export function createPanel({ state: layerState, parts }) {
@@ -430,6 +436,7 @@ export function createPanel({ state: layerState, parts }) {
     const launch = layerState._launches[index];
     if (!launch) return;
     parts.selection.setSelectedMission(launch.id, true);
+    if (!movesCameraOnSelection()) return;
     if (keepView) return;
     if (!keepFollow || !isFollowing(layerState._viewer))
       parts.selection.focusMission(launch);

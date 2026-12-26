@@ -1,3 +1,4 @@
+import { cameraCategoryCounts, cameraIsEnabled } from './categories.js';
 import { createCountMarkers } from './countMarkers.js';
 import { createIconBook } from '../../render/motion/iconBook.js';
 
@@ -103,10 +104,12 @@ export function createTesting({ state: layerState, services, parts, source }) {
     coverageMode = 'on',
     showProjection = false,
     healthById = new Map(),
+    cameraCategories = { general: true, penndot: true },
     openingCameraProvisional = false,
     registerPaintLane,
   } = {}) {
     layerState._viewer = viewer;
+    layerState._cameraCategories = { ...cameraCategories };
     layerState._records = Array.isArray(records) ? records : [];
     layerState._count = layerState._records.length;
     layerState._recordById = new Map(

@@ -2546,7 +2546,7 @@ export class LayerLifecycle {
       // Data Library entry id; the panel groups these under Library.
       libraryEntryId: this._libraryLayerIds.has(id)
         ? libraryEntryIdOf(id)
-        : null,
+        : (entry.module.libraryEntryId ?? null),
       enabled: entry.enabled,
       lifecycleState: entry.lifecycleState,
       lifecycleUncertain: entry.lifecycleUncertain,

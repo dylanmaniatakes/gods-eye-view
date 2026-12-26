@@ -46,6 +46,7 @@ export const VIEW_MAPS = Object.freeze([
   'bing-labels',
   'esri-imagery',
   'osm',
+  'esri-hybrid',
 ]);
 
 /**

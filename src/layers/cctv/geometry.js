@@ -1,3 +1,4 @@
+import { cameraIsEnabled } from './categories.js';
 import { fromDegrees } from '../../geo/ellipsoid.js';
 import { eastNorthUp, frameVector } from '../../geo/frames.js';
 import { clamp, distance, toRadians, vec } from '../../geo/vector.js';
@@ -464,6 +465,10 @@ export function createGeometry({ state: layerState, services, parts, source }) {
     let worstDist = Number.POSITIVE_INFINITY;
     let sawActive = false;
     const finiteActiveLat = Number.isFinite(activeLat);
+    // A venue contributes one coverage overlay. The active court is already
+    // first in the set, so switching streams replaces its provisional overlay.
+    const seenGroups = new Set();
+    if (activeCamera.groupId) seenGroups.add(activeCamera.groupId);
 
     for (let i = 0; i < records.length; i++) {
       const record = records[i];
@@ -473,6 +478,7 @@ export function createGeometry({ state: layerState, services, parts, source }) {
       }
       if (maxNeighbors === 0) continue;
       const cam = record.camera;
+      if (!cameraIsEnabled(cam, layerState._cameraCategories)) continue;
       if (
         finiteActiveLat &&
         topDists.length === maxNeighbors &&
@@ -483,6 +489,10 @@ export function createGeometry({ state: layerState, services, parts, source }) {
       }
       const distKm = greatCircleKm(activeCamera, cam);
       if (topDists.length === maxNeighbors && !(distKm < worstDist)) continue;
+      if (cam.groupId) {
+        if (seenGroups.has(cam.groupId)) continue;
+        seenGroups.add(cam.groupId);
+      }
       let insertAt = topDists.length;
       if (insertAt < maxNeighbors) {
         topIds.push(cam.id);

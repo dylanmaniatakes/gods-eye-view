@@ -12,6 +12,7 @@ import {
   isStationaryMarkKind,
   nonVesselKind,
   normalizeMmsi,
+  normalizeVesselType,
   vesselCategory,
 } from '../../data/vesselTypes.js';
 import { recordMarkKind } from './rendering.js';
@@ -286,6 +287,10 @@ export function createQueries({
       sizer,
     );
     object.skipLabel = record === state.selectedRecord;
+    // Civilian names belong to the selected detail card; AIS type 35
+    // and explicitly military types retain ambient detection names.
+    object.suppressLabel =
+      normalizeVesselType(record.type).toUpperCase() !== 'MILITARY';
     object.shipType = record.type;
     object.typeBroad = record.typeBroad;
     object.virtual = Boolean(record.virtual);

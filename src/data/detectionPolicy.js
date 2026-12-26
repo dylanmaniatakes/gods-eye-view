@@ -14,9 +14,66 @@ export const ALLOCATION_STRATEGIES = Object.freeze([
   ALLOCATION_WEIGHTED,
 ]);
 
-// AIR brackets get an alpha floor outside the keyhole so side aircraft stay
-// visible at the default 1% outside opacity. The floor scales with the OUTSIDE
-// slider; a flat floor would make that slider a no-op for aircraft.
+/** Ambient camera names yield to icons outside city views. */
+export const CAMERA_LABEL_MAX_ALTITUDE_M = 30_000;
+
+export function cameraLabelPolicy(altitudeM) {
+  if (!Number.isFinite(altitudeM) || altitudeM >= CAMERA_LABEL_MAX_ALTITUDE_M)
+    return { limit: 0, spacingPx: 200 };
+  if (altitudeM >= 15_000) return { limit: 12, spacingPx: 200 };
+  if (altitudeM >= 5_000) return { limit: 15, spacingPx: 160 };
+  return { limit: 17, spacingPx: 120 };
+}
+
+export function detectionLabelVisibleAtAltitude(type, altitudeM) {
+  return type !== 'CAM' || cameraLabelPolicy(altitudeM).limit > 0;
+}
+
+/** Cap camera names independently of detection density and other label types. */
+export function limitCameraLabelCandidates(candidates, altitudeM, incumbents) {
+  if (!candidates.some((candidate) => candidate.type === 'CAM'))
+    return candidates;
+  const policy = cameraLabelPolicy(altitudeM);
+  const cameras = candidates.filter((candidate) => candidate.type === 'CAM');
+  cameras.sort(
+    (a, b) =>
+      Number(incumbents?.has(b.key) || false) -
+        Number(incumbents?.has(a.key) || false) ||
+      a.centerDistance - b.centerDistance ||
+      String(a.key).localeCompare(String(b.key)),
+  );
+  const kept = [];
+  const keys = new Set();
+  for (const candidate of cameras) {
+    if (kept.length >= policy.limit) break;
+    if (
+      kept.some(
+        (other) =>
+          (candidate.screenX - other.screenX) ** 2 +
+            (candidate.screenY - other.screenY) ** 2 <
+          policy.spacingPx ** 2,
+      )
+    )
+      continue;
+    kept.push(candidate);
+    keys.add(candidate.key);
+  }
+  return candidates.filter(
+    (candidate) => candidate.type !== 'CAM' || keys.has(candidate.key),
+  );
+}
+
+// The keyhole's default 1% outside opacity is appropriate for text, but it
+// made side aircraft brackets effectively disappear while the same contacts
+// remained eligible. AIR geometry therefore gets a readable floor, without
+// changing label budgets.
+//
+// The floor is 0.35 AT THE DEFAULT OUTSIDE OPACITY, and it SCALES with the
+// OUTSIDE slider rather than overriding it. A flat 0.35 made that slider a
+// no-op for aircraft: dialling it down to 1% still painted brackets at 35%, so
+// the control did nothing across a third of its travel while visibly working
+// for labels. A setting that moves everything except the thing the operator is
+// looking at is a broken control, not a safety net.
 export const AIRCRAFT_BRACKET_ALPHA_FLOOR = 0.35;
 
 /**

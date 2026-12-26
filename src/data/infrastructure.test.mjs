@@ -337,6 +337,7 @@ test('consumer build includes only infrastructure code and resolves assets under
     'rendererOf.js',
     'rhumb.js',
     'scenePick.js',
+    'selectionCameraPolicy.js',
     'sensorPick.js',
     // The sensor styles' lens and aperture, which a pick maps a click through.
     'sensorWarp.js',

@@ -292,6 +292,43 @@ test('the HUD and Sonar controls render what VisualSettings shows', async (t) =>
   assert.equal($('hud-layout-row').classList.contains('visible'), false);
   assert.equal($('cyber-sonar-row').classList.contains('visible'), false);
 
+  owner._displayAccents = {
+    cyber: {
+      id: 'red',
+      color: '#c45454',
+      customColor: '#123456',
+    },
+  };
+  owner._hudVariantShown = 'cyber';
+  owner._publishDisplay();
+  await nextTick();
+  const redSwatch = document.querySelector('[data-accent="red"]');
+  assert.ok(redSwatch.classList.contains('display-accent-swatch'));
+  assert.equal(redSwatch.classList.contains('active'), true);
+  const cyanSwatch = document.querySelector('[data-accent="cyan"]');
+  assert.ok(cyanSwatch.classList.contains('display-accent-swatch'));
+  assert.equal(cyanSwatch.classList.contains('active'), false);
+  assert.equal($('display-accent-custom').value, '#123456');
+
+  owner._setDisplayAccent('custom', '#654321');
+  await nextTick();
+  const purpleSwatch = document.querySelector('[data-accent="purple"]');
+  assert.ok(purpleSwatch.classList.contains('display-accent-swatch'));
+  assert.equal(purpleSwatch.classList.contains('active'), false);
+  assert.equal(
+    document.documentElement.style.getPropertyValue('--cyber-accent'),
+    '#654321',
+  );
+  assert.equal(
+    $('display-accent-custom').className,
+    'display-accent-picker active',
+  );
+  assert.deepEqual(
+    JSON.parse(localStorage.getItem('gev:display-accents:v1')).cyber,
+    { id: 'custom', color: '#654321', customColor: '#654321' },
+  );
+  localStorage.removeItem('gev:display-accents:v1');
+
   owner._sonarShown = {
     enabled: false,
     rings: 5,

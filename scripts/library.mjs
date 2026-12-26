@@ -56,13 +56,15 @@ export function libraryDocsSection(entries = LIBRARY_ENTRIES) {
       const how =
         entry.kind === 'pack'
           ? `CCTV pack; operator sets \`${entry.pack.env}=1\``
-          : `${entry.kind}, ${entry.source.format}, ${entry.source.fetch}` +
-            (entry.licence.operatorOptIn
-              ? `; operator adds \`${entry.id}\` to \`GEV_LIBRARY_ENABLE\``
-              : '') +
-            (entry.source.key
-              ? `; needs the \`${entry.source.key.id}\` key`
-              : '');
+          : entry.kind === 'provider'
+            ? `app provider · \`${entry.layer.id}\``
+            : `${entry.kind}, ${entry.source.format}, ${entry.source.fetch}` +
+              (entry.licence.operatorOptIn
+                ? `; operator adds \`${entry.id}\` to \`GEV_LIBRARY_ENABLE\``
+                : '') +
+              (entry.source.key
+                ? `; needs the \`${entry.source.key.id}\` key`
+                : '');
       return `| **${cell(entry.title)}** (\`${entry.id}\`, \`${host}\`) | ${cell(how)} | [${cell(entry.licence.name)}](${entry.licence.url}) | "${cell(entry.attribution.text)}" |`;
     });
   return [
@@ -326,7 +328,9 @@ else if (command === 'next') {
   console.log('DATA_SOURCES.md Data Library section updated.');
 } else if (command === 'probe') {
   const results = [];
-  for (const entry of LIBRARY_ENTRIES.filter(({ kind }) => kind !== 'pack'))
+  for (const entry of LIBRARY_ENTRIES.filter(
+    ({ kind }) => !['pack', 'provider'].includes(kind),
+  ))
     results.push(await probeEntry(entry));
   if (flag('--json')) console.log(JSON.stringify(results, null, 2));
   else

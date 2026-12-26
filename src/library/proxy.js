@@ -80,7 +80,10 @@ export function libraryAvailability(entries, env) {
   for (const entry of entries) {
     let reason = null;
     if (disabled.has(entry.id)) reason = 'operator-disabled';
-    else if (entry.kind === 'pack') {
+    else if (entry.kind === 'provider') {
+      // Provider entries run through the sealed application layer, not this
+      // proxy, so their availability is not an operator switch.
+    } else if (entry.kind === 'pack') {
       if (String(env[entry.pack.env] || '').trim() !== '1')
         reason = 'operator-opt-in';
     } else if (entry.licence.operatorOptIn && !enabled.has(entry.id))

@@ -14,6 +14,7 @@ import { createApplicationFlights } from './layers/flights.js';
 import { createApplicationMilitary } from './layers/militaryFlights.js';
 import { createApplicationVessels } from './layers/aisLiveVessels.js';
 import { createApplicationCctv } from './layers/cctv.js';
+import { createCameraCategories } from './layers/cameraCategories.js';
 import { createApplicationRadio } from './layers/radio.js';
 import { createApplicationTraffic } from './layers/traffic.js';
 import { createApplicationBikeshare } from './layers/bikeshare.js';
@@ -29,6 +30,12 @@ import { createApplicationAlpr } from './layers/alprCameras.js';
 import { createApplicationLocalAdsb } from './layers/localAdsb.js';
 import { createApplicationAwareness } from './layers/militaryAwareness.js';
 import { createApplicationFirms } from './layers/firms.js';
+import { createApplicationChesterCountyEms } from './layers/chesterCountyEms.js';
+import { createApplicationStarshipLive } from './layers/starshipLive.js';
+import {
+  createApplicationHfPropagation,
+  createApplicationVhfPropagation,
+} from './layers/propagation.js';
 import { createApplicationEarthquakes } from './layers/earthquakes.js';
 import { createApplicationAirQuality } from './layers/airQuality.js';
 import { createApplicationFirePerimeters } from './layers/perimeters.js';
@@ -164,6 +171,13 @@ export function createApplicationCatalog({
       source: sources.satellites,
       ...(resolveAsset ? { resolveAsset } : {}),
     });
+    const cameras = createCameraCategories(
+      hostOr('cctv', createApplicationCctv, {
+        surface,
+        source: sources.cctv,
+        presentation: layerPresentation?.cctv ?? null,
+      }),
+    );
     const catalog = createLayerCatalog(
       [
         createBhoteKoshiEventLayer(),
@@ -177,6 +191,9 @@ export function createApplicationCatalog({
           enrichment: sources.flights,
           displayParams: () => flights.getParams(),
           ...(resolveAsset ? { resolveAsset } : {}),
+        }),
+        createApplicationChesterCountyEms({
+          source: sources['chester-county-ems'],
         }),
         createApplicationEarthquakes({
           source: sources.earthquakes,
@@ -238,16 +255,16 @@ export function createApplicationCatalog({
           satellites,
           groundFloor: surface.groundFloor,
         }),
+        createApplicationStarshipLive({ source: sources['starship-live'] }),
         hostOr('traffic', createApplicationTraffic, {
           source: sources.traffic,
           surface,
         }),
-        hostOr('cctv', createApplicationCctv, {
-          surface,
-          source: sources.cctv,
-          presentation: layerPresentation?.cctv ?? null,
-        }),
+        cameras.general,
+        cameras.penndot,
         createApplicationRadio({ surface, source: sources.radio }),
+        createApplicationHfPropagation({ source: sources['hf-propagation'] }),
+        createApplicationVhfPropagation({ source: sources['vhf-propagation'] }),
         hostOr('transit', createApplicationTransit, {
           surface,
           source: sources.transit,

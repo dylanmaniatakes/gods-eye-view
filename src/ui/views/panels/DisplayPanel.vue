@@ -14,6 +14,7 @@ import UiCheckbox from '../../kit/UiCheckbox.vue';
 import UiIcon from '../../kit/UiIcon.vue';
 import UiSelect from '../../kit/UiSelect.js';
 import { StyleParameterRows } from '../../styleParameters.js';
+import { DISPLAY_ACCENTS } from '../../displayAccentSettings.js';
 import { canonicalizeDensity } from '../../../data/detectionPolicy.js';
 import VisualPresets from './VisualPresets.vue';
 
@@ -52,6 +53,10 @@ const densityStopText = (value) => {
   return t('Max');
 };
 const scopeOn = computed(() => view.value?.scope.enabled ?? true);
+const accent = computed(() => hud.value?.accent ?? null);
+const accentOptions = computed(() =>
+  DISPLAY_ACCENTS.map(({ id, color, label }) => ({ id, color, label: t(label) })),
+);
 const scopeFeather = computed(() => view.value?.scope.featherPct ?? 100);
 const scopeOpacity = computed(() => view.value?.scope.opacityPct ?? 100);
 const celestial = computed(() => view.value?.celestial ?? null);
@@ -144,6 +149,14 @@ const allocationOptions = computed(() => [
         <option value="dual-bezel">{{ t('Dual Bezel') }}</option>
         <option value="classic">{{ t('Classic') }}</option>
       </UiSelect>
+    </div>
+    <div class="pp-slider-row display-accent-control" id="display-accent-row">
+      <span class="pp-slider-mini-label">{{ t('Accent') }}</span>
+      <div class="display-accent-swatches">
+        <UiButton class="display-accent-default" :pressed="accent?.selected === 'auto'" pressed-class="active" data-accent="default" @click="act('setDisplayAccent', 'default')">{{ t('Default') }}</UiButton>
+        <UiButton v-for="option in accentOptions" :key="option.id" class="display-accent-swatch" :class="{ active: accent?.selected === option.id }" :data-accent="option.id" :style="{ background: option.color }" :title="option.label" :aria-label="option.label" :pressed="accent?.selected === option.id" pressed-class="active" @click="act('setDisplayAccent', option.id)" />
+      </div>
+      <input type="color" id="display-accent-custom" class="display-accent-picker" :class="{ active: accent?.selected === 'custom' }" :value="accent?.customColor ?? '#7d4fae'" :title="t('Custom')" :aria-label="t('Custom')" @input="act('setDisplayAccent', 'custom', $event.target.value)" />
     </div>
     <div class="pp-slider-row cyber-sonar-control cyber-sonar-toggle-row" :class="{ visible: hud?.visible }" id="cyber-sonar-row">
       <span class="pp-slider-mini-label">{{ t('Sonar') }}</span>

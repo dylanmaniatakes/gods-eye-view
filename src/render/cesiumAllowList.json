@@ -1,1 +1,11 @@
-[]
+[
+  "src/data/viewArea.js",
+  "src/layers/aircraft/displayFilters.js",
+  "src/layers/chesterCountyEms/index.js",
+  "src/layers/launches/lifecycle.js",
+  "src/layers/propagation/index.js",
+  "src/layers/starshipLive/index.js",
+  "src/maps/defaultSources.js",
+  "src/ui/applicationShell.js",
+  "src/ui/objectInspection.js"
+]

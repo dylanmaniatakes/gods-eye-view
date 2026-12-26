@@ -239,6 +239,18 @@ inside it (the packs have England and Puerto Rico as countries), and a natural r
 town, so "Ibiza" the town keeps its box. `aircraft_in_area` is the tool that counts by it; without the
 service, or without an outline for the name, a place name is counted over its box.
 
+### Chester County public incidents
+
+`get_chester_county_incidents` and `get_chester_county_incident_details` are
+available on both MCP and voice through the `chesterCounty` service, backed by
+`createChesterCountyEmsSource`. They read `/api/chester-county-ems` and its
+active-incident `/details` endpoint. Listing supports category, municipality,
+text and row limits; details take a category-qualified incident ID. Responses
+include source timestamps, stale flags, null positions for unresolved reports,
+approximate GIS provenance, bounded public unit updates and a suggested county
+layer view. They do not require the map layer to be enabled and do not read
+private dispatch notes or patient records. See [county setup](CHESTER-COUNTY-EMS.md).
+
 ## Views
 
 `gods-eye-view/view` (`src/view/index.js`) describes what the app shows,

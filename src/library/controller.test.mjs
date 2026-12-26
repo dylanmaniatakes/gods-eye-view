@@ -661,7 +661,7 @@ test('the summary counts entries by kind, availability and what is added and on'
   await library.add('night-lights');
   assert.deepEqual(library.summary(), {
     entries: 3,
-    kinds: { dataset: 0, tiles: 2, pack: 1 },
+    kinds: { dataset: 0, tiles: 2, provider: 0, pack: 1 },
     themes: ['cameras', 'imagery'],
     // The pack is available because the fixture source says so.
     available: 2,
@@ -747,7 +747,7 @@ test('a grid entry registers as a drape whose cells are not map features', async
   // Draped, its count is cells, which the stats strip never sums as features.
   module.getStats = () => ({ count: 2, lastUpdate: 0 });
   const summary = library.summary();
-  assert.deepEqual(summary.kinds, { dataset: 1, tiles: 0, pack: 0 });
+  assert.deepEqual(summary.kinds, { dataset: 1, tiles: 0, provider: 0, pack: 0 });
   assert.equal(summary.on, 1);
   assert.equal(summary.features, 0);
   assert.equal(summary.featureLayers, 0);

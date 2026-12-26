@@ -1,3 +1,7 @@
+import {
+  createViewSessionRelay,
+  viewSessionsPlugin,
+} from '../mcp/viewSessions.js';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import { resolveAllowedHosts } from '../../build/allowedHosts.js';
@@ -39,6 +43,7 @@ export function standaloneConfig(
 ) {
   applyEnvFiles(() => loadEnv(mode, root, ''));
   const tools = standaloneVoiceTools();
+  const viewSessions = createViewSessionRelay();
   return createBrowserViteConfig({
     plugins: [
       ...localProviderPlugins({
@@ -46,7 +51,8 @@ export function standaloneConfig(
         gemini: { tools },
         nominatimStorageDir,
       }),
-      localMcpPlugin(),
+      viewSessionsPlugin({ relay: viewSessions }),
+      localMcpPlugin({ viewSessions }),
       googleTokenUnavailablePlugin(),
       conformanceReferencesPlugin(),
       apiNotFoundPlugin(),
