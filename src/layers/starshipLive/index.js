@@ -250,13 +250,14 @@ export function createStarshipLiveLayer({ source, services = {} }) {
     },
 
     enable() {
-      if (destroyed || enabled) return;
+      if (destroyed || enabled) return false;
       enabled = true;
       if (dataSource) dataSource.show = true;
       ensureDataSource();
       installClickHandler();
       loading = true;
       notify();
+      return true;
     },
 
     disable() {

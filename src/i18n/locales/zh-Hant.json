@@ -5498,5 +5498,10 @@
   "PSK Reporter disconnected; showing available WSPR / recent reports": "PSK Reporter已斷開；正在顯示可用的WSPR和近期報告",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "接收報告是採樣數據，不保證覆蓋範圍。沒有報告並不表示波段不通。",
   "VHF Propagation (2 m)": "甚高頻傳播（2米）",
-  "PROVIDERS": "服務商"
+  "PROVIDERS": "服務商",
+  "Dual Reg": "雙色對準",
+  "Vault": "密庫",
+  "Dual Bezel": "雙框視野",
+  "Classic": "經典",
+  "HUD style": "HUD 樣式"
 }

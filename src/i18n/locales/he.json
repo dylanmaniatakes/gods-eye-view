@@ -5870,5 +5870,10 @@
   "Observed reception paths · last 30 minutes": "Observed reception paths · last 30 minutes",
   "HF Propagation": "HF Propagation",
   "VHF Propagation (2 m)": "VHF Propagation (2 m)",
-  "PROVIDERS": "ספקים"
+  "PROVIDERS": "ספקים",
+  "Dual Reg": "סימון כפול",
+  "Vault": "כספת",
+  "Dual Bezel": "מסגרת כפולה",
+  "Classic": "קלאסי",
+  "HUD style": "סגנון ה-HUD"
 }

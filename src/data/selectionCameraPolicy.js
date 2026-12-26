@@ -3,9 +3,12 @@ const KEY = 'gev-selection-camera-v1';
 /** Ordinary selection preserves the overview unless the user opts into focus. */
 export function selectionMovesCamera() {
   try {
-    return globalThis.localStorage?.getItem(KEY) === 'focus';
+    const storage = globalThis.localStorage;
+    // A context with no browser storage keeps the classic fly-to selection.
+    if (!storage) return true;
+    return storage.getItem(KEY) === 'focus';
   } catch {
-    return false;
+    return true;
   }
 }
 

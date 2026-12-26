@@ -423,6 +423,7 @@ export function createChesterCountyEmsLayer({
       overlayHost.setVisible(SELECTED, true);
       installClickHandler();
       render();
+      return true;
     },
     disable() {
       enabled = false;

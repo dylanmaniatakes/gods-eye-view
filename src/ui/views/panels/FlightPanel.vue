@@ -7,10 +7,16 @@ import { useFlightPanelStore } from '../../stores/flightPanel.js';
 import { usePanelChromeStore } from '../../stores/panelChrome.js';
 import RailPanel from '../../rail/RailPanel.vue';
 import UiButton from '../../kit/UiButton.vue';
+import UiCheckbox from '../../kit/UiCheckbox.vue';
+import UiSelect from '../../kit/UiSelect.js';
 
 const flights = useFlightPanelStore();
 const chrome = usePanelChromeStore();
 const filters = computed(() => flights.filters);
+const densityOptions = computed(() => [
+  { value: 'balanced', label: t('Balanced') },
+  { value: 'sparse', label: t('Sparse') },
+]);
 watch(() => flights.available && !(chrome.panels['flight-panel']?.collapsed ?? true),
   (visible) => flights.act('visibility', visible), { immediate: true });
 const change = (patch) => flights.act('filter', patch);
@@ -29,19 +35,17 @@ function toggleClass(klass, checked) {
       <UiButton id="flight-feed-toggle" :pressed="flights.enabled" @click="flights.act('enable')">{{ flights.enabled ? t('ON') : t('OFF') }}</UiButton>
       <fieldset>
         <legend>{{ t('Map filters') }}</legend>
-        <label><input id="flight-declutter" type="checkbox" :checked="filters.declutterEnabled" @change="change({ declutterEnabled: $event.target.checked })">{{ t('Declutter') }}</label>
+        <UiCheckbox input-id="flight-declutter" :model-value="filters.declutterEnabled" @update:model-value="change({ declutterEnabled: $event })"><span>{{ t('Declutter') }}</span></UiCheckbox>
         <label class="flight-select-label">{{ t('Density') }}
-          <select id="flight-density" :disabled="!filters.declutterEnabled" :value="filters.density" @change="change({ density: $event.target.value })">
-            <option value="balanced">{{ t('Balanced') }}</option><option value="sparse">{{ t('Sparse') }}</option>
-          </select>
+          <UiSelect id="flight-density" :disabled="!filters.declutterEnabled" :model-value="filters.density" :options="densityOptions" @update:model-value="change({ density: $event })" />
         </label>
-        <label><input id="flight-airborne" type="checkbox" :checked="filters.airborneOnly" @change="change({ airborneOnly: $event.target.checked })">{{ t('Airborne only') }}</label>
+        <UiCheckbox input-id="flight-airborne" :model-value="filters.airborneOnly" @update:model-value="change({ airborneOnly: $event })"><span>{{ t('Airborne only') }}</span></UiCheckbox>
         <p>{{ t('Decluttering reduces icons in wide views. Zoom in to reveal more aircraft.') }}</p>
       </fieldset>
       <fieldset>
-        <legend><label><input id="flight-type-enabled" type="checkbox" :checked="filters.typeFilterEnabled" @change="change({ typeFilterEnabled: $event.target.checked })">{{ t('Aircraft types') }}</label></legend>
+        <legend><UiCheckbox input-id="flight-type-enabled" :model-value="filters.typeFilterEnabled" @update:model-value="change({ typeFilterEnabled: $event })"><span>{{ t('Aircraft types') }}</span></UiCheckbox></legend>
         <div class="flight-type-grid">
-          <label v-for="klass in FLIGHT_CLASSES" :key="klass"><input type="checkbox" :data-flight-class="klass" :disabled="!filters.typeFilterEnabled" :checked="filters.classes.includes(klass)" @change="toggleClass(klass, $event.target.checked)">{{ t(CLASS_LABELS[klass] || 'Unknown') }}</label>
+          <UiCheckbox v-for="klass in FLIGHT_CLASSES" :key="klass" :model-value="filters.classes.includes(klass)" :input-attrs="{ 'data-flight-class': klass, disabled: !filters.typeFilterEnabled }" @update:model-value="toggleClass(klass, $event)"><span>{{ t(CLASS_LABELS[klass] || 'Unknown') }}</span></UiCheckbox>
         </div>
         <div class="flight-feed-tabs">
           <UiButton :disabled="!filters.typeFilterEnabled" @click="change({ classes: [...FLIGHT_CLASSES] })">{{ t('All types') }}</UiButton>
@@ -49,7 +53,7 @@ function toggleClass(klass, checked) {
         </div>
       </fieldset>
       <fieldset>
-        <legend><label><input id="flight-altitude-enabled" type="checkbox" :checked="filters.altitudeFilterEnabled" @change="change({ altitudeFilterEnabled: $event.target.checked })">{{ t('Altitude range') }}</label></legend>
+        <legend><UiCheckbox input-id="flight-altitude-enabled" :model-value="filters.altitudeFilterEnabled" @update:model-value="change({ altitudeFilterEnabled: $event })"><span>{{ t('Altitude range') }}</span></UiCheckbox></legend>
         <div class="flight-altitude-inputs">
           <label>{{ t('Minimum altitude (ft)') }}<input id="flight-min-altitude" type="number" min="-2000" max="100000" step="500" :disabled="!filters.altitudeFilterEnabled" :value="filters.minAltitudeFt" @change="change({ minAltitudeFt: Number($event.target.value) })"></label>
           <label>{{ t('Maximum altitude (ft)') }}<input id="flight-max-altitude" type="number" min="-2000" max="100000" step="500" :disabled="!filters.altitudeFilterEnabled" :value="filters.maxAltitudeFt" @change="change({ maxAltitudeFt: Number($event.target.value) })"></label>

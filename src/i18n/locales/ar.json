@@ -6428,5 +6428,10 @@
   "PSK Reporter disconnected; showing available WSPR / recent reports": "انقطع اتصال PSK Reporter؛ تُعرض تقارير WSPR والتقارير الحديثة المتاحة",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "تقارير الاستقبال عينات وليست تغطية مضمونة. غياب التقارير لا يعني أن النطاق مغلق.",
   "VHF Propagation (2 m)": "انتشار الموجات المترية (متران)",
-  "PROVIDERS": "المزوّدون"
+  "PROVIDERS": "المزوّدون",
+  "Dual Reg": "علامات مزدوجة",
+  "Vault": "قبو",
+  "Dual Bezel": "إطار مزدوج",
+  "Classic": "كلاسيكي",
+  "HUD style": "نمط HUD"
 }

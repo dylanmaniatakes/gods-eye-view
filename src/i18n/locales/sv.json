@@ -5684,5 +5684,10 @@
   "Observed reception paths · last 30 minutes": "Observed reception paths · last 30 minutes",
   "HF Propagation": "HF Propagation",
   "VHF Propagation (2 m)": "VHF Propagation (2 m)",
-  "PROVIDERS": "LEVERANTÖRER"
+  "PROVIDERS": "LEVERANTÖRER",
+  "Dual Reg": "Dubbla passmärken",
+  "Vault": "Valv",
+  "Dual Bezel": "Dubbelram",
+  "Classic": "Klassisk",
+  "HUD style": "HUD-stil"
 }

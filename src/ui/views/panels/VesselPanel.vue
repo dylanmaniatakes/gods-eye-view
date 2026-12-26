@@ -7,11 +7,17 @@ import { useVesselPanelStore } from '../../stores/vesselPanel.js';
 import { usePanelChromeStore } from '../../stores/panelChrome.js';
 import RailPanel from '../../rail/RailPanel.vue';
 import UiButton from '../../kit/UiButton.vue';
+import UiCheckbox from '../../kit/UiCheckbox.vue';
+import UiSelect from '../../kit/UiSelect.js';
 
 const typeLabel = type => type === 'UNKNOWN' ? t('Unknown') : displayVesselType(type);
 const vessels = useVesselPanelStore();
 const chrome = usePanelChromeStore();
 const filters = computed(() => vessels.filters);
+const densityOptions = computed(() => [
+  { value: 'balanced', label: t('Balanced') },
+  { value: 'sparse', label: t('Sparse') },
+]);
 watch(() => vessels.available && !(chrome.panels['vessel-panel']?.collapsed ?? true),
   (visible) => vessels.act('visibility', visible), { immediate: true });
 const change = (patch) => vessels.act('filter', patch);
@@ -25,20 +31,18 @@ function toggleType(kind, checked) {
     <div class="cyber-panel-body ui-scroll vessel-panel-body" data-rail-scroller>
       <fieldset>
         <legend>{{ t('Map filters') }}</legend>
-        <label><input id="vessel-declutter" type="checkbox" :checked="filters.declutterEnabled" @change="change({ declutterEnabled: $event.target.checked })">{{ t('Declutter') }}</label>
+        <UiCheckbox input-id="vessel-declutter" :model-value="filters.declutterEnabled" @update:model-value="change({ declutterEnabled: $event })"><span>{{ t('Declutter') }}</span></UiCheckbox>
         <label class="vessel-select-label">{{ t('Density') }}
-          <select id="vessel-density" :disabled="!filters.declutterEnabled" :value="filters.density" @change="change({ density: $event.target.value })">
-            <option value="balanced">{{ t('Balanced') }}</option><option value="sparse">{{ t('Sparse') }}</option>
-          </select>
+          <UiSelect id="vessel-density" :disabled="!filters.declutterEnabled" :model-value="filters.density" :options="densityOptions" @update:model-value="change({ density: $event })" />
         </label>
-        <label><input id="vessel-underway" type="checkbox" :checked="filters.underwayOnly" @change="change({ underwayOnly: $event.target.checked })">{{ t('Underway only') }}</label>
+        <UiCheckbox input-id="vessel-underway" :model-value="filters.underwayOnly" @update:model-value="change({ underwayOnly: $event })"><span>{{ t('Underway only') }}</span></UiCheckbox>
         <p>{{ t('Decluttering reduces icons in wide views. Zoom in to reveal more vessels.') }}</p>
         <p>{{ t('Underway means a reported speed above 1 kn. Unknown speeds are excluded when speed filters are enabled.') }}</p>
       </fieldset>
       <fieldset>
-        <legend><label><input id="vessel-type-enabled" type="checkbox" :checked="filters.typeFilterEnabled" @change="change({ typeFilterEnabled: $event.target.checked })">{{ t('Vessel types') }}</label></legend>
+        <legend><UiCheckbox input-id="vessel-type-enabled" :model-value="filters.typeFilterEnabled" @update:model-value="change({ typeFilterEnabled: $event })"><span>{{ t('Vessel types') }}</span></UiCheckbox></legend>
         <div class="vessel-type-grid">
-          <label v-for="kind in VESSEL_TYPES" :key="kind"><input type="checkbox" :data-vessel-type="kind" :disabled="!filters.typeFilterEnabled" :checked="filters.types.includes(kind)" @change="toggleType(kind, $event.target.checked)">{{ typeLabel(kind) }}</label>
+          <UiCheckbox v-for="kind in VESSEL_TYPES" :key="kind" :model-value="filters.types.includes(kind)" :input-attrs="{ 'data-vessel-type': kind, disabled: !filters.typeFilterEnabled }" @update:model-value="toggleType(kind, $event)"><span>{{ typeLabel(kind) }}</span></UiCheckbox>
         </div>
         <div class="vessel-feed-tabs">
           <UiButton :disabled="!filters.typeFilterEnabled" @click="change({ types: [...VESSEL_TYPES] })">{{ t('All types') }}</UiButton>
@@ -46,7 +50,7 @@ function toggleType(kind, checked) {
         </div>
       </fieldset>
       <fieldset>
-        <legend><label><input id="vessel-speed-enabled" type="checkbox" :checked="filters.speedFilterEnabled" @change="change({ speedFilterEnabled: $event.target.checked })">{{ t('Speed range') }}</label></legend>
+        <legend><UiCheckbox input-id="vessel-speed-enabled" :model-value="filters.speedFilterEnabled" @update:model-value="change({ speedFilterEnabled: $event })"><span>{{ t('Speed range') }}</span></UiCheckbox></legend>
         <div class="vessel-speed-inputs">
           <label>{{ t('Minimum speed (kn)') }}<input id="vessel-min-speed" type="number" min="0" max="102.2" step="0.5" :disabled="!filters.speedFilterEnabled" :value="filters.minSpeedKn" @change="change({ minSpeedKn: Number($event.target.value) })"></label>
           <label>{{ t('Maximum speed (kn)') }}<input id="vessel-max-speed" type="number" min="0" max="102.2" step="0.5" :disabled="!filters.speedFilterEnabled" :value="filters.maxSpeedKn" @change="change({ maxSpeedKn: Number($event.target.value) })"></label>

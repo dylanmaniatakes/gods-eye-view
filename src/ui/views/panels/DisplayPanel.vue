@@ -141,11 +141,20 @@ const allocationOptions = computed(() => [
         <option value="minimal">{{ t('Minimal') }}</option>
       </UiSelect>
     </div>
+    <div class="pp-slider-row" :class="{ visible: hud?.visible && (hud?.variant ?? 'tactical') === 'tactical' }" id="hud-style-row">
+      <span class="pp-slider-mini-label">{{ t('Style') }}</span>
+      <UiSelect id="hud-style-select" class="pp-select gev-field gev-field--compact" :model-value="hud?.style ?? 'dual-reg'" @update:model-value="act('setHudStyle', $event)" :aria-label="t('HUD style')">
+        <option value="dual-reg">{{ t('Dual Reg') }}</option>
+        <option value="vault">{{ t('Vault') }}</option>
+        <option value="dual-bezel">{{ t('Dual Bezel') }}</option>
+        <option value="classic">{{ t('Classic') }}</option>
+      </UiSelect>
+    </div>
     <div class="pp-slider-row display-accent-control" id="display-accent-row">
       <span class="pp-slider-mini-label">{{ t('Accent') }}</span>
       <div class="display-accent-swatches">
         <UiButton class="display-accent-default" :pressed="accent?.selected === 'auto'" pressed-class="active" data-accent="default" @click="act('setDisplayAccent', 'default')">{{ t('Default') }}</UiButton>
-        <button v-for="option in accentOptions" :key="option.id" type="button" class="display-accent-swatch" :class="{ active: accent?.selected === option.id }" :data-accent="option.id" :style="{ background: option.color }" :title="option.label" :aria-label="option.label" :aria-pressed="String(accent?.selected === option.id)" @click="act('setDisplayAccent', option.id)"></button>
+        <UiButton v-for="option in accentOptions" :key="option.id" class="display-accent-swatch" :class="{ active: accent?.selected === option.id }" :data-accent="option.id" :style="{ background: option.color }" :title="option.label" :aria-label="option.label" :pressed="accent?.selected === option.id" pressed-class="active" @click="act('setDisplayAccent', option.id)" />
       </div>
       <input type="color" id="display-accent-custom" class="display-accent-picker" :class="{ active: accent?.selected === 'custom' }" :value="accent?.customColor ?? '#7d4fae'" :title="t('Custom')" :aria-label="t('Custom')" @input="act('setDisplayAccent', 'custom', $event.target.value)" />
     </div>

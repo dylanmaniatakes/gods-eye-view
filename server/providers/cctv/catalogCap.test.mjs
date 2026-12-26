@@ -171,7 +171,7 @@ const keptByName = (packs) =>
   Object.fromEntries(packs.map(({ name, kept }) => [name, kept]));
 
 test('the default cap keeps the shared floor, the reserved packs, and the shipped pack budgets whole', () => {
-  assert.equal(DEFAULT_CCTV_MAX_SOURCES, 12000);
+  assert.equal(DEFAULT_CCTV_MAX_SOURCES, 12800);
   assert.ok(
     DEFAULT_CCTV_MAX_SOURCES >=
       CCTV_SHARED_SOURCE_SLOTS +

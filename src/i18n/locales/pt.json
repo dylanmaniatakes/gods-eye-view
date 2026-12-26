@@ -5870,5 +5870,10 @@
   "PSK Reporter disconnected; showing available WSPR / recent reports": "PSK Reporter desconectado; exibindo relatos WSPR e recentes disponíveis",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "Os relatos de recepção são amostras, não cobertura garantida. A ausência de relatos não significa que a banda esteja fechada.",
   "VHF Propagation (2 m)": "Propagação VHF (2 m)",
-  "PROVIDERS": "PROVEDORES"
+  "PROVIDERS": "PROVEDORES",
+  "Dual Reg": "Registro duplo",
+  "Vault": "Cofre",
+  "Dual Bezel": "Moldura dupla",
+  "Classic": "Clássico",
+  "HUD style": "Estilo do HUD"
 }

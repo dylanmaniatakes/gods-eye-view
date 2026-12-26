@@ -140,16 +140,19 @@ export class DisplayBindings {
         }
       },
       toggleHud,
-      toggleSonar: visual(() => {
+      toggleSonar: () => {
         const enabled = this._setCyberSonarEnabled();
         // The sweep lives in the HUD. Enabling it must also reveal its host
         // instead of leaving an ON control with no visible effect.
         if (enabled && !this.hud.visible) {
-          this.hud.toggle();
-          this._updateHudButtonState();
-          this._syncShareState();
+          this.shareLinkManager?.claimRestoreLane('visual');
+          if (typeof this.hud.toggle === 'function') {
+            this.hud.toggle();
+            this._updateHudButtonState();
+            this._syncShareState();
+          }
         }
-      }),
+      },
       setHudStyle: (value) => this._setHudStyle(value),
       setSonarRings: (value) => this._setCyberSonarSetting('rings', value),
       setSonarRange: (value) => this._setCyberSonarSetting('range', value),

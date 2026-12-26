@@ -3,15 +3,17 @@ import { ref } from 'vue';
 import { t } from '../../../i18n/index.js';
 import { useSavedViewsStore } from '../../stores/savedViews.js';
 import UiButton from '../../kit/UiButton.vue';
+import UiCheckbox from '../../kit/UiCheckbox.vue';
+import UiIcon from '../../kit/UiIcon.vue';
 const views = useSavedViewsStore();
 const name = ref('');
 </script>
 
 <template>
-  <UiButton id="saved-views-toggle" :pressed="views.open" :label="t('Saved views')" :aria-expanded="String(views.open)" aria-controls="saved-views-panel" :title="t('Saved views')" @click="views.open = !views.open"><span class="material-symbols-outlined" aria-hidden="true">bookmarks</span></UiButton>
+  <UiButton id="saved-views-toggle" :pressed="views.open" :label="t('Saved views')" :aria-expanded="String(views.open)" aria-controls="saved-views-panel" :title="t('Saved views')" @click="views.open = !views.open"><UiIcon name="bookmarks" :size="null" /></UiButton>
   <Teleport to="body">
   <section v-if="views.open" id="saved-views-panel" class="saved-views-panel" :aria-label="t('Saved views')">
-    <label><input type="checkbox" :checked="views.focusOnClick" @change="views.act('selectionMode', $event.target.checked)" />{{ t('Focus map on selection') }}</label>
+    <UiCheckbox :model-value="views.focusOnClick" @update:model-value="views.act('selectionMode', $event)"><span>{{ t('Focus map on selection') }}</span></UiCheckbox>
     <form @submit.prevent="views.act('save', name)">
       <input v-model="name" maxlength="80" :aria-label="t('View name')" :placeholder="t('View name')" required />
       <UiButton type="submit">{{ t('Save view') }}</UiButton>

@@ -208,7 +208,7 @@ export function createPropagationLayer({
       host.dataSources.add(dataSource);
     },
     enable() {
-      if (enabled) return;
+      if (enabled) return false;
       enabled = true;
       lifetime = new AbortController();
       dataSource.show = true;
@@ -220,6 +220,7 @@ export function createPropagationLayer({
         source.start({ signal: lifetime.signal });
       }
       render();
+      return true;
     },
     disable() {
       enabled = false;

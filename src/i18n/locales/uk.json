@@ -6056,5 +6056,10 @@
   "PSK Reporter disconnected; showing available WSPR / recent reports": "PSK Reporter від’єднано; показано доступні повідомлення WSPR та нещодавні повідомлення",
   "Reception reports are samples, not guaranteed coverage. No reports does not mean a closed band.": "Повідомлення про приймання — вибірка, а не гарантія покриття. Відсутність повідомлень не означає, що діапазон закритий.",
   "VHF Propagation (2 m)": "Проходження УКХ (2 м)",
-  "PROVIDERS": "ДЖЕРЕЛА"
+  "PROVIDERS": "ДЖЕРЕЛА",
+  "Dual Reg": "Подвійні мітки",
+  "Vault": "Сховище",
+  "Dual Bezel": "Подвійна рамка",
+  "Classic": "Класичний",
+  "HUD style": "Стиль HUD"
 }

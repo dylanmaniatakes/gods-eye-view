@@ -1,12 +1,5 @@
 {
-  "src/app/layers/chesterCountyEms.js": 2,
-  "src/layers/aircraft/displayFilters.js": 3,
   "src/layers/cctv/controls.js": 2,
-  "src/layers/chesterCountyEms/index.js": 8,
-  "src/layers/propagation/index.js": 3,
-  "src/layers/starshipLive/index.js": 20,
   "src/layers/vessels/displayFilters.js": 3,
-  "src/maps/controller.js": 2,
-  "src/ui/applicationShell.js": 4,
-  "src/ui/objectInspection.js": 4
+  "src/maps/controller.js": 2
 }

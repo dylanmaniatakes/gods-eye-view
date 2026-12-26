@@ -1,5 +1,4 @@
 [
-  "src/app/layers/chesterCountyEms.js",
   "src/data/viewArea.js",
   "src/layers/aircraft/displayFilters.js",
   "src/layers/chesterCountyEms/index.js",

@@ -4,6 +4,7 @@ import { useChesterCountyPanelStore } from '../../stores/chesterCountyPanel.js';
 import RailPanel from '../../rail/RailPanel.vue';
 import RailRowList from '../../rail/RailRowList.vue';
 import UiButton from '../../kit/UiButton.vue';
+import UiCheckbox from '../../kit/UiCheckbox.vue';
 const incidents = useChesterCountyPanelStore();
 </script>
 
@@ -18,10 +19,9 @@ const incidents = useChesterCountyPanelStore();
       </div>
       <fieldset class="county-coverage">
         <legend>{{ t('County coverage') }}</legend>
-        <label v-for="county in incidents.view?.counties || []" :key="county.id">
-          <input type="checkbox" :data-county-filter="county.id" :checked="county.active" @change="incidents.act('county', county.id)">
+        <UiCheckbox v-for="county in incidents.view?.counties || []" :key="county.id" :model-value="county.active" :input-attrs="{ 'data-county-filter': county.id }" @update:model-value="incidents.act('county', county.id)">
           <span>{{ county.label }}<small v-if="county.hint">{{ county.hint }}</small></span>
-        </label>
+        </UiCheckbox>
       </fieldset>
       <div class="county-incidents-actions">
         <UiButton v-for="chip in (incidents.view?.chips || []).filter(chip => chip.id === 'county')" :key="chip.id" :data-county-action="chip.id" :disabled="!!chip.disabled" @click="incidents.act('chip', chip.id)">{{ chip.label }}</UiButton>
